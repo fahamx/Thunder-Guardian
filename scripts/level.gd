@@ -48,8 +48,10 @@ func _ready():
     for i in range(remaining):
         var enemy = ENEMY.instantiate()
         enemy.position = Vector2(400 + i * 2600.0 / remaining, 500)
-        enemy.max_health = 40 + level_number * 10
-        enemy.damage = 5 + level_number * 2
+        enemy.max_health = [60, 105, 165][level_number-1]
+        enemy.damage = [8, 13, 19][level_number-1]
+        enemy.speed = [90.0, 112.0, 135.0][level_number-1]
+        enemy.attack_interval = [1.15, 0.95, 0.8][level_number-1]
         enemy.variant = i % 4
         enemy.defeated.connect(mob_defeated.bind(enemy))
         add_child(enemy)
@@ -57,8 +59,7 @@ func _ready():
         spawn_item(Vector2(440+i*450,415-(i%2)*20), 1 if i == 2 else 4)
         spawn_item(Vector2(650+i*450,510),0)
     spawn_item(Vector2(580,310),2 if level_number == 1 else 3)
-    $HUD/Info.add_theme_font_size_override("font_size",22)
-    $HUD/Status.add_theme_font_size_override("font_size",18)
+    $HUD.build(self)
     queue_redraw()
 func spawn_item(pos: Vector2, kind: int):
     var item = ITEM.instantiate()
@@ -85,13 +86,6 @@ func boss_defeated():
         Audio.play_sfx("victory")
         cleared = true
         GameManager.next_level()
-func _process(_delta):
-    $HUD/Info.text = "CHAPTER %d  /  %s     |     HP %d/%d     GOLD %d" % [level_number,TITLES[level_number-1],player.health,player.max_health,GameManager.gold]
-    $HUD/Health.value = player.health
-    $HUD/Status.text = "Defeat enemies: %d remaining" % remaining if remaining > 0 else "Boss ahead — travel right!"
-    if is_instance_valid(boss):
-        $HUD/Status.text = "%s  |  %d/%d HP" % [BOSS_NAMES[level_number-1],boss.health,boss.max_health]
-    $HUD/Controls.text = "A/D Move   SPACE Double jump   LMB Attack   SHIFT Dash   Q %s   E %s   R Retry" % ["Throw" if GameManager.hammer_throw_unlocked else "Locked", "Lightning" if GameManager.lightning_unlocked else "Locked"]
 func _unhandled_key_input(event):
     if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
         get_tree().call_deferred("reload_current_scene")

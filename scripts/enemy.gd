@@ -28,17 +28,17 @@ func _ready():
         match variant:
             1:
                 speed *= 1.8
-                max_health = maxi(20, max_health - 15)
+                max_health = maxi(20, roundi(max_health * 0.70))
                 anim.modulate = Color("a9f6ff")
             2:
                 speed *= 0.65
-                max_health += 45
+                max_health = roundi(max_health * 1.65)
                 damage += 7
                 anim.scale *= 1.25
                 anim.modulate = Color("ffba91")
             3:
                 attack_range = 220
-                attack_interval = 1.8
+                attack_interval = [1.8, 1.5, 1.2][clampi(GameManager.current_level - 1, 0, 2)]
                 anim.modulate = Color("d5b4ff")
     health = max_health
 func _physics_process(delta):

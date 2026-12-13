@@ -1,12 +1,14 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 [ext_resource type="Script" path="res://scripts/level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="3"]
 [node name="Level2" type="Node2D"]
 script = ExtResource("1")
 level_number = 2
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(576,380)
 [node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("3")
 [node name="Backdrop" type="ColorRect" parent="HUD"]
 offset_right = 1152.0
 offset_bottom = 86.0
