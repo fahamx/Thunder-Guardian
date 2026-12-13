@@ -13,6 +13,9 @@ var tile: Texture2D
 var pits: Array[Rect2] = []
 var checkpoint := Vector2(120,490)
 var world_time := 0.0
+var map_seed: int
+var rng := RandomNumberGenerator.new()
+var platforms: Array[Rect2] = []
 @onready var player = $Player
 func _ready():
     Audio.play_music(["city", "factory", "fortress"][level_number-1])
@@ -20,10 +23,13 @@ func _ready():
     GameManager.hammer_throw_unlocked = level_number >= 2
     GameManager.lightning_unlocked = level_number >= 3
     tile = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_tiles.png")
+    rng.randomize()
+    map_seed = rng.seed
+    print("Level seed: ", map_seed)
     var cursor := 0.0
     for i in range(level_number + 1):
-        var x := 850.0 + i * 610.0
-        var width := 100.0 + level_number * 20.0
+        var x := 780.0 + i * 570.0 + rng.randf_range(-85.0, 85.0)
+        var width := rng.randf_range(85.0, 105.0 + level_number * 15.0)
         terrain.append(Rect2(cursor,540,x-cursor,120))
         pits.append(Rect2(x,540,width,120))
         cursor = x + width
@@ -31,8 +37,11 @@ func _ready():
     terrain.append(Rect2(-32,0,32,660))
     terrain.append(Rect2(3600,0,32,660))
     for i in range(6):
-        terrain.append(Rect2(350+i*450,440-(i%2)*20,180,24))
-        terrain.append(Rect2(530+i*450,340,120,24))
+        var x: float = 320.0 + i * 450.0 + rng.randf_range(-65.0, 65.0)
+        var y: float = rng.randf_range(405.0, 455.0)
+        platforms.append(Rect2(x,y,rng.randf_range(145.0,200.0),24))
+        platforms.append(Rect2(x+145.0,y-rng.randf_range(80.0,105.0),120,24))
+    terrain.append_array(platforms)
     for r in terrain:
         var wall = StaticBody2D.new()
         wall.collision_layer = 4
@@ -57,21 +66,21 @@ func _ready():
     remaining = [5,8,12][level_number-1]
     for i in range(remaining):
         var enemy = ENEMY.instantiate()
-        enemy.position = Vector2(safe_x(400 + i * 2600.0 / remaining), 500)
+        enemy.position = Vector2(safe_x(400 + i * 2500.0 / remaining + rng.randf_range(-65.0,65.0)), 500)
         enemy.max_health = [60, 105, 165][level_number-1]
         enemy.damage = [8, 13, 19][level_number-1]
         enemy.speed = [90.0, 112.0, 135.0][level_number-1]
         enemy.attack_interval = [1.15, 0.95, 0.8][level_number-1]
-        enemy.variant = i % 4
+        enemy.variant = rng.randi_range(0, mini(3, level_number + 1))
         enemy.defeated.connect(mob_defeated.bind(enemy))
         add_child(enemy)
     for i in range(6):
-        spawn_item(Vector2(440+i*450,415-(i%2)*20), 1 if i == 2 else 4)
-        spawn_item(Vector2(safe_x(650+i*450),510),0)
-    spawn_item(Vector2(580,310),2 if level_number == 1 else 3)
+        spawn_item(platforms[i*2].get_center() - Vector2(0,35), 1 if i == 2 else 4)
+        spawn_item(Vector2(safe_x(650+i*450+rng.randf_range(-55.0,55.0)),510),0)
+    spawn_item(platforms[1].get_center() - Vector2(0,35),2 if level_number == 1 else 3)
     for i in range(level_number + 2):
         var trap = preload("res://scripts/trap.gd").new()
-        trap.position = Vector2(safe_x(560 + i * 570), 540)
+        trap.position = Vector2(safe_x(560 + i * 510 + rng.randf_range(-75.0,75.0)), 540)
         trap.kind = level_number - 1
         trap.phase = i * 0.73
         add_child(trap)

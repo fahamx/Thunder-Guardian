@@ -8,6 +8,9 @@ var aim := Vector2.RIGHT
 var attack_index := 0
 var attack_name := ""
 var recoil := 0.0
+var chain: Array[String] = []
+var last_move := ""
+var phase := 1
 func _physics_process(delta):
 	if dead:
 		return
@@ -20,6 +23,7 @@ func _physics_process(delta):
 	var target = target_player
 	if not is_instance_valid(target):
 		return
+	phase = 3 if health <= max_health * 0.35 else 2 if health <= max_health * 0.70 else 1
 	recoil = maxf(0, recoil - delta)
 	if windup > 0:
 		hit_left = maxf(0.0, hit_left - delta)
@@ -48,37 +52,61 @@ func _physics_process(delta):
 		return
 	special_timer -= delta
 	if special_timer <= 0:
-		aim = (target.global_position - global_position).normalized()
-		if aim == Vector2.ZERO:
-			aim = Vector2.RIGHT
-		attack_name = ["IRON BOULDER", "PLASMA VOLLEY", "SHADOW BARRAGE"][GameManager.current_level - 1]
-		windup = 0.8 if not enraged else 0.6
-		state = "recover"
-		state_left = 0.5
-		anim.stop()
-		anim.play("attack")
-		Audio.play_sfx("boss_warning")
+		if chain.is_empty():
+			build_chain()
+		start_move()
+func build_chain():
+	var kind: int = GameManager.current_level - 1
+	var patterns: Array = [["BOULDER", "SLAM"], ["SLAM", "BOULDER"], ["BOULDER", "BOULDER"]] if kind == 0 else [["PLASMA", "BURST"], ["BURST", "PLASMA"], ["PLASMA", "SLAM"]] if kind == 1 else [["SHADOW", "SLAM"], ["BURST", "SHADOW"], ["SHADOW", "BURST"]]
+	chain.assign(patterns.pick_random())
+	if phase >= 2:
+		chain.append("SLAM" if kind == 0 else "BURST")
+	if phase == 3:
+		chain.append("BOULDER" if kind == 0 else "PLASMA" if kind == 1 else "SHADOW")
+func start_move():
+	attack_name = chain.pop_front()
+	aim = (target_player.global_position - global_position).normalized()
+	if aim == Vector2.ZERO:
+		aim = Vector2.RIGHT
+	windup = 0.85 if attack_name == "SLAM" else 0.65 if phase == 1 else 0.48
+	state = "recover"
+	state_left = 0.5
+	anim.stop()
+	anim.play("attack")
+	Audio.play_sfx("boss_warning")
 func fire_special():
 	Audio.play_sfx("boss_attack")
 	anim.stop()
 	anim.play("attack")
 	recoil = 0.3
-	var kind = GameManager.current_level - 1
-	var angles = [0.0] if kind == 0 else [-0.20, 0.0, 0.20] if kind == 1 else [-0.38, -0.19, 0.0, 0.19, 0.38]
-	if kind == 0 and enraged:
-		angles = [-0.12, 0.12]
-	for angle in angles:
-		var shot = preload("res://scripts/boss_projectile.gd").new()
-		shot.kind = kind
-		shot.direction = aim.rotated(angle)
-		shot.damage = special_damage
-		shot.position = get_tree().current_scene.to_local(global_position + Vector2(aim.x * 32, -12))
-		get_tree().current_scene.add_child(shot)
+	var kind: int = GameManager.current_level - 1
+	if attack_name == "SLAM":
+		if is_instance_valid(target_player) and absf(target_player.global_position.x - global_position.x) <= special_radius and absf(target_player.global_position.y - global_position.y) < 55.0:
+			target_player.take_damage(special_damage, global_position, true)
+		for side in [-1.0, 1.0]:
+			spawn_shot(Vector2(side, 0), kind)
+	else:
+		var angles: Array = [0.0] if attack_name == "BOULDER" else [-0.2, 0.0, 0.2] if attack_name == "PLASMA" else [-0.38,-0.19,0.0,0.19,0.38]
+		for angle in angles:
+			spawn_shot(aim.rotated(angle), kind)
+	last_move = attack_name
 	attack_index += 1
-	special_timer = 2.1 if enraged else 3.5
+	special_timer = 0.38 if not chain.is_empty() else 2.5 if phase == 3 else 3.2
+	state = "recover"
+	state_left = special_timer
+func spawn_shot(dir: Vector2, kind: int):
+	var shot = preload("res://scripts/boss_projectile.gd").new()
+	shot.kind = kind
+	shot.direction = dir
+	shot.damage = special_damage
+	shot.position = get_tree().current_scene.to_local(global_position + Vector2(dir.x * 32, -12))
+	get_tree().current_scene.add_child(shot)
 func _draw():
 	super._draw()
 	if windup > 0:
 		var tint = [Color.ORANGE, Color.CYAN, Color.VIOLET][GameManager.current_level - 1]
-		draw_dashed_line(Vector2(0,-12), aim * 220 + Vector2(0,-12), tint, 2, 10)
+		if attack_name == "SLAM":
+			draw_line(Vector2(-special_radius,body_radius), Vector2(special_radius,body_radius), tint, 4)
+		else:
+			draw_dashed_line(Vector2(0,-12), aim * 220 + Vector2(0,-12), tint, 2, 10)
 		draw_string(ThemeDB.fallback_font, Vector2(-65,-65), attack_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, tint)
