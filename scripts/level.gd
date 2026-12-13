@@ -22,7 +22,7 @@ func _ready():
     Audio.play_music(["city", "factory", "fortress"][level_number-1])
     GameManager.current_level = level_number
     GameManager.hammer_throw_unlocked = level_number >= 2
-    GameManager.lightning_unlocked = level_number >= 3
+    GameManager.lightning_unlocked = level_number >= 2
     tile = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_tiles.png")
     backdrop = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_backdrop.jpg")
     rng.randomize()
@@ -104,6 +104,9 @@ func _ready():
     motes.color = [Color(0.8,0.9,1,0.4),Color(1,0.6,0.25,0.5),Color(0.7,0.4,1,0.5)][level_number-1]
     add_child(motes)
     $HUD.build(self)
+    var intro = preload("res://scripts/chapter_intro.gd").new()
+    intro.chapter = level_number
+    add_child(intro)
     queue_redraw()
 func safe_x(x: float) -> float:
     var result: float = clampf(x, 80.0, 3500.0)
@@ -151,6 +154,12 @@ func boss_defeated():
     if not cleared and not player.dead:
         Audio.play_sfx("victory")
         cleared = true
+        player.set_physics_process(false)
+        var outro = preload("res://scripts/chapter_intro.gd").new()
+        outro.chapter = level_number
+        outro.victory = true
+        add_child(outro)
+        await outro.finished
         GameManager.next_level()
 func _unhandled_input(event):
     if event.is_action_pressed("retry") and not event.is_echo():

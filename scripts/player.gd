@@ -5,6 +5,18 @@ signal health_changed(current, maximum)
 @export var attack_damage: int = 25
 @export var attack_cooldown: float = 0.45
 var health: int = 100
+var soul: int = 0
+const SOUL_MAX: int = 99
+const SOUL_COST: int = 33
+const FOCUS_TIME: float = 1.2
+var focus_progress: float = 0.0
+var focus_blocked: bool = false
+func gain_soul(amount: int):
+	soul = mini(SOUL_MAX, soul + amount)
+func cancel_focus():
+	focus_progress = 0.0
+	focus_blocked = true
+	queue_redraw()
 var combo_step: int = 0
 var combo_left: float = 0.0
 var rage: float = 0.0
@@ -80,8 +92,34 @@ func _physics_process(delta):
 	if hit_stun == 0.0 and Input.is_action_just_pressed("jump"):
 		jump_buffer = 0.12
 	var axis = Input.get_axis("move_left", "move_right")
+	if not Input.is_action_pressed("focus_heal"):
+		focus_blocked = false
+		focus_progress = 0.0
+	var focusing: bool = Input.is_action_pressed("focus_heal") and not focus_blocked and soul >= SOUL_COST and health < max_health and is_on_floor() and hit_stun == 0.0 and dodge_left == 0.0
+	if focusing and (axis != 0 or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("dodge") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("hammer_throw") or Input.is_action_just_pressed("lightning")):
+		cancel_focus()
+		focusing = false
+	if focusing:
+		axis = 0.0
+		velocity.x = 0.0
+		jump_buffer = 0.0
+		focus_progress += delta
+		queue_redraw()
+		if focus_progress >= FOCUS_TIME:
+			soul -= SOUL_COST
+			heal(ceili(float(max_health) / 5.0))
+			Audio.play_sfx("pickup")
+			cancel_focus()
+	elif focus_progress > 0.0:
+		cancel_focus()
 	if axis != 0 and dodge_left == 0 and hit_stun == 0.0:
 		facing_direction = Vector2(signf(axis), 0)
+	if jump_buffer > 0 and is_on_wall_only() and hit_stun == 0.0:
+		velocity = Vector2(get_wall_normal().x * 340.0, -530.0)
+		facing_direction = Vector2(get_wall_normal().x, 0)
+		jump_buffer = 0.0
+		air_jumps = 1
+		Audio.play_sfx("jump")
 	if jump_buffer > 0 and (coyote > 0 or air_jumps > 0):
 		if coyote > 0:
 			velocity.y = -560
@@ -92,6 +130,8 @@ func _physics_process(delta):
 		jump_buffer = 0
 		Audio.play_sfx("jump")
 	velocity.y = minf(velocity.y + 1100 * delta, 850)
+	if is_on_wall_only() and velocity.y > 100.0 and hit_stun == 0.0:
+		velocity.y = 100.0
 	if hit_stun == 0.0 and Input.is_action_just_pressed("dodge") and dodge_cooldown == 0:
 		Audio.play_sfx("dash")
 		dodge_left = 0.18
@@ -120,13 +160,20 @@ func _physics_process(delta):
 		var damage: int = attack_damage + GameManager.bonus_damage + (15 if combo_step == 3 else 0)
 		if rage_left > 0.0:
 			damage = roundi(damage * 1.5)
+		var pogo: bool = not is_on_floor() and Input.is_action_pressed("move_down")
 		var landed: bool = false
 		for body in get_tree().get_nodes_in_group("enemies"):
 			var offset: Vector2 = body.global_position - global_position
-			if absf(offset.y) <= 65.0 and absf(offset.x) <= (105.0 if combo_step == 3 else 65.0) and (combo_step == 3 or offset.x * facing_direction.x >= -8.0):
+			if (pogo and offset.y > 0.0 and offset.y <= 95.0 and absf(offset.x) <= 48.0) or (not pogo and absf(offset.y) <= 65.0 and absf(offset.x) <= (105.0 if combo_step == 3 else 65.0) and (combo_step == 3 or offset.x * facing_direction.x >= -8.0)):
+				var before: int = body.health
 				body.take_damage(damage, global_position)
-				landed = true
+				if body.health < before:
+					gain_soul(15 if combo_step == 3 else 11)
+					landed = true
 		if landed:
+			if pogo:
+				velocity.y = -420.0
+				air_jumps = 1
 			gain_rage(12.0 if combo_step == 3 else 8.0)
 			shake_left = 0.16 if combo_step == 3 else 0.08
 			shake_strength = 36.0
@@ -141,24 +188,30 @@ func _physics_process(delta):
 		hammer.position = get_tree().current_scene.to_local(launch_position)
 		get_tree().current_scene.add_child(hammer)
 		active_hammer = hammer
-	if hit_stun == 0.0 and Input.is_action_just_pressed("lightning") and GameManager.lightning_unlocked and lightning_left == 0:
+	if hit_stun == 0.0 and Input.is_action_just_pressed("lightning") and soul >= SOUL_COST and lightning_left == 0:
+		soul -= SOUL_COST
 		Audio.play_sfx("lightning")
 		lightning_left = 5.0
-		var effect = preload("res://scripts/thunder_effect.gd").new()
-		effect.targets.append(global_position)
-		for enemy in get_tree().get_nodes_in_group("enemies"):
-			if global_position.distance_to(enemy.global_position) <= 180:
-				effect.targets.append(enemy.global_position)
-				enemy.take_damage(110 if rage_left > 0.0 else 75, global_position)
-				gain_rage(8.0)
-		get_tree().current_scene.add_child(effect)
-		effect.global_position = Vector2.ZERO
-		shake_left = 0.18
-		shake_strength = 24.0
+		if GameManager.current_level == 1:
+			var spark = preload("res://scripts/storm_spark.gd").new()
+			spark.direction = facing_direction.x
+			get_tree().current_scene.add_child(spark)
+			spark.global_position = global_position + Vector2(facing_direction.x * 22.0, -12.0)
+		else:
+			var effect = preload("res://scripts/thunder_effect.gd").new()
+			effect.targets.append(global_position)
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if global_position.distance_to(enemy.global_position) <= 180:
+					effect.targets.append(enemy.global_position)
+					enemy.take_damage(110 if rage_left > 0.0 else 75, global_position)
+					gain_rage(8.0)
+			get_tree().current_scene.add_child(effect)
+			effect.global_position = Vector2.ZERO
+			shake_left = 0.18
+			shake_strength = 24.0
 	if rage >= 100.0 and rage_left == 0.0:
 		rage = 0.0
 		rage_left = 10.0
-		heal(15)
 		Audio.play_sfx("lightning")
 		shake_left = 0.24
 		shake_strength = 40.0
@@ -217,6 +270,7 @@ func recover_from_pit(point: Vector2):
 func take_damage(amount: int, source: Vector2 = Vector2.INF, heavy: bool = false):
 	if dead or (amount < 999 and (dodge_left > 0 or hurt_left > 0)):
 		return
+	cancel_focus()
 	Audio.play_sfx("player_hit_heavy" if heavy else "player_hit")
 	hurt_left = 2.0
 	phasing = true
@@ -249,6 +303,8 @@ func heal(amount: int):
 	health = mini(max_health, health + amount)
 	health_changed.emit(health, max_health)
 func _draw():
+	if focus_progress > 0.0:
+		draw_arc(Vector2(0, -12), 32, -PI/2, -PI/2 + TAU * focus_progress / FOCUS_TIME, 40, Color("9deaff"), 3, true)
 	if attack_left > attack_cooldown - 0.15:
 		if combo_step == 3:
 			draw_arc(Vector2.ZERO, 76, 0, TAU, 48, Color(1.0, 0.65, 0.25, clampf((attack_left - attack_cooldown + 0.15) / 0.15, 0.0, 1.0)), 5, true)

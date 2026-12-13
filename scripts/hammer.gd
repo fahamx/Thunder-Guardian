@@ -44,8 +44,11 @@ func hit(body):
 	if body.is_in_group("enemies"):
 		if not hits.has(body.get_instance_id()):
 			hits[body.get_instance_id()] = true
+			var before: int = body.health
 			body.take_damage(40 + GameManager.bonus_damage + (20 if player.rage_left > 0.0 else 0), global_position)
-			player.gain_rage(8.0)
+			if body.health < before and is_instance_valid(player):
+				player.gain_soul(8)
+				player.gain_rage(8.0)
 	elif not returning:
 		returning = true
 		hits.clear()

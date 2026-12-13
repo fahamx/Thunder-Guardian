@@ -61,13 +61,18 @@ func paint():
     var w: float = surface.size.x
     var h: float = surface.size.y
     var gold := Color("e9c47a")
-    var hp := Rect2(24,24,220,13)
-    bar(hp,maxf(shown_health,float(p.health))/maxf(float(p.max_health),1.0),Color("f6bd73"))
-    surface.draw_rect(Rect2(hp.position,Vector2(hp.size.x*clampf(float(p.health)/maxf(float(p.max_health),1.0),0.0,1.0),hp.size.y)),Color("e65c69"))
-    label_at(Vector2(24,55), "%d / %d" % [p.health,p.max_health], 13)
-    bar(Rect2(24,63,220,5),p.rage_left/10.0 if p.rage_left > 0.0 else p.rage/100.0,gold)
-    if p.rage_left > 0.0:
-        label_at(Vector2(24,84), "RAGE", 12,gold)
+    var center := Vector2(46,46)
+    surface.draw_circle(center, 29, Color("23364c"))
+    surface.draw_arc(center, 25, -PI/2, -PI/2 + TAU * float(p.soul)/99.0, 48, Color("80ddff"), 6, true)
+    label_at(Vector2(17,51), str(p.soul), 16, Color("bceeff"), 58, HORIZONTAL_ALIGNMENT_CENTER)
+    for i in range(5):
+        var pos := Vector2(90 + i*28, 24)
+        var fraction: float = clampf(float(p.health)*5.0/float(p.max_health)-i,0.0,1.0)
+        surface.draw_rect(Rect2(pos,Vector2(23,22)),Color("293647"))
+        surface.draw_rect(Rect2(pos+Vector2(2,2),Vector2(19*fraction,18)),Color("e4e9ef"))
+    bar(Rect2(90,54,135,4),p.rage_left/10.0 if p.rage_left > 0.0 else p.rage/100.0,gold)
+    if p.focus_progress > 0.0:
+        bar(Rect2(90,64,135,4),p.focus_progress/1.2,Color("80ddff"))
     var x: float = w-148.0
     var y: float = h*0.5-85.0
     ability(Vector2(x,y),"attack","Attack","✦",p.hammer_available() and p.attack_left <= 0.0,p.attack_left,p.attack_cooldown)
@@ -76,9 +81,10 @@ func paint():
     if GameManager.hammer_throw_unlocked:
         y += 54.0
         ability(Vector2(x,y),"hammer_throw","Throw" if p.hammer_available() else "Returning","↗",p.hammer_available())
-    if GameManager.lightning_unlocked:
-        y += 54.0
-        ability(Vector2(x,y),"lightning","Thunder","ϟ",p.lightning_left <= 0.0,p.lightning_left,5.0)
+    y += 54.0
+    ability(Vector2(x,y),"lightning","Spark · 33" if GameManager.current_level == 1 else "Thunder · 33","ϟ",p.soul >= 33 and p.lightning_left <= 0.0,p.lightning_left,5.0)
+    y += 54.0
+    ability(Vector2(x,y),"focus_heal","Heal · 33","+",p.soul >= 33 and p.health < p.max_health)
     if is_instance_valid(level.boss):
         var b = level.boss
         var bw: float = minf(400.0,w*0.35)

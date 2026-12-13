@@ -1,6 +1,6 @@
 extends CanvasLayer
 const PATH = "user://settings.cfg"
-const ACTIONS = {"move_left":"Move left", "move_right":"Move right", "jump":"Jump / double jump", "attack":"Hammer attack", "dodge":"Dash", "hammer_throw":"Throw hammer", "lightning":"Lightning", "retry":"Restart level", "pause_game":"Settings / pause"}
+const ACTIONS = {"move_left":"Move left", "move_right":"Move right", "jump":"Jump / double jump", "attack":"Hammer attack", "dodge":"Dash", "hammer_throw":"Throw hammer", "lightning":"Lightning", "focus_heal":"Focus heal", "retry":"Restart level", "pause_game":"Settings / pause"}
 const BUSES = ["Master", "Music", "BossMusic", "Movement", "PlayerAttack", "EnemyAttack", "BossAttack", "Damage", "Pickups", "Events"]
 var defaults := {}
 var config := ConfigFile.new()
@@ -15,7 +15,7 @@ func _ready():
 	layer = 100
 	if not InputMap.has_action("pause_game"):
 		InputMap.add_action("pause_game")
-	var pad = {"move_left":[["axis",0,-1],["pad",13]],"move_right":[["axis",0,1],["pad",14]],"jump":[["pad",0]],"attack":[["pad",2]],"dodge":[["pad",1]],"hammer_throw":[["pad",3]],"lightning":[["pad",10]],"retry":[["pad",4]],"pause_game":[["pad",6]]}
+	var pad = {"move_left":[["axis",0,-1],["pad",13]],"move_right":[["axis",0,1],["pad",14]],"jump":[["pad",0]],"attack":[["pad",2]],"dodge":[["pad",1]],"hammer_throw":[["pad",3]],"lightning":[["pad",10]],"focus_heal":[["pad",9]],"retry":[["pad",4]],"pause_game":[["pad",6]]}
 	for action in pad:
 		InputMap.action_set_deadzone(action, 0.35)
 		for entry in pad[action]:

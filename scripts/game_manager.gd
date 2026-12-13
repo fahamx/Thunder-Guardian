@@ -12,7 +12,7 @@ func next_level():
 		return
 	current_level += 1
 	hammer_throw_unlocked = true
-	lightning_unlocked = current_level >= 3
+	lightning_unlocked = current_level >= 2
 	get_tree().call_deferred("change_scene_to_file", "res://scenes/levels/Level%d.tscn" % current_level)
 func restart_game():
 	current_level = 1
