@@ -14,7 +14,7 @@ func _physics_process(delta):
     if t > 1.9 and t < 2.65:
         var height := 38.0 if kind == 0 else 75.0 if kind == 1 else 110.0
         if absf(player.global_position.x - global_position.x) < 43 and player.global_position.y > global_position.y - height - 14 and player.global_position.y < global_position.y + 10:
-            player.take_damage(12 + kind * 5)
+            player.take_damage(12 + kind * 5, global_position)
     queue_redraw()
 func _draw():
     var t := fposmod(clock + phase, 3.2 - kind * 0.25)

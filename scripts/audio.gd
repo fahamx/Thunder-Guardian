@@ -1,5 +1,7 @@
 extends Node
 const SOUNDS = {
+	"player_hit": preload("res://assets/audio/player_hit.wav"),
+	"player_hit_heavy": preload("res://assets/audio/player_hit_heavy.wav"),
 	"enemy_attack": preload("res://assets/audio/swing.wav"),
 	"boss_warning": preload("res://assets/audio/boss_warning.wav"),
 	"boss_attack": preload("res://assets/audio/boss_attack.wav"),
@@ -16,7 +18,7 @@ const SOUNDS = {
 	"boss": preload("res://assets/audio/boss.wav"),
 	"victory": preload("res://assets/audio/victory.wav"),
 }
-const GROUPS = {"jump":"Movement", "dash":"Movement", "swing":"PlayerAttack", "throw":"PlayerAttack", "lightning":"PlayerAttack", "shoot":"EnemyAttack", "enemy_attack":"EnemyAttack", "boss_warning":"BossAttack", "boss_attack":"BossAttack", "hurt":"Damage", "hit":"Damage", "pickup":"Pickups", "defeat":"Events", "boss":"Events", "victory":"Events"}
+const GROUPS = {"player_hit":"Damage", "player_hit_heavy":"Damage", "jump":"Movement", "dash":"Movement", "swing":"PlayerAttack", "throw":"PlayerAttack", "lightning":"PlayerAttack", "shoot":"EnemyAttack", "enemy_attack":"EnemyAttack", "boss_warning":"BossAttack", "boss_attack":"BossAttack", "hurt":"Damage", "hit":"Damage", "pickup":"Pickups", "defeat":"Events", "boss":"Events", "victory":"Events"}
 var voices: Array[AudioStreamPlayer] = []
 var next_voice := 0
 func play_sfx(key: String):
@@ -33,6 +35,7 @@ func play_sfx(key: String):
 	next_voice = (next_voice + 1) % voices.size()
 	voice.stop()
 	voice.bus = bus
+	voice.volume_db = -4.0 if key.begins_with("player_hit") else -10.0
 	voice.stream = SOUNDS[key]
 	voice.play()
 

@@ -11,6 +11,9 @@ var dodge_left := 0.0
 var dodge_cooldown := 0.0
 var dead := false
 var hurt_left := 0.0
+var hit_stun: float = 0.0
+var hit_direction: float = 1.0
+var shake_strength: float = 24.0
 var coyote := 0.0
 var air_jumps := 1
 var jump_buffer := 0.0
@@ -45,14 +48,17 @@ func _physics_process(delta):
 	dodge_left = maxf(0, dodge_left - delta)
 	dodge_cooldown = maxf(0, dodge_cooldown - delta)
 	hurt_left = maxf(0, hurt_left - delta)
+	hit_stun = maxf(0.0, hit_stun - delta)
 	coyote = 0.12 if is_on_floor() else maxf(0, coyote - delta)
 	if is_on_floor():
 		air_jumps = 1
 	jump_buffer = maxf(0, jump_buffer - delta)
-	if Input.is_action_just_pressed("jump"):
+	if hit_stun > 0.0:
+		jump_buffer = 0.0
+	if hit_stun == 0.0 and Input.is_action_just_pressed("jump"):
 		jump_buffer = 0.12
 	var axis = Input.get_axis("move_left", "move_right")
-	if axis != 0 and dodge_left == 0:
+	if axis != 0 and dodge_left == 0 and hit_stun == 0.0:
 		facing_direction = Vector2(signf(axis), 0)
 	if jump_buffer > 0 and (coyote > 0 or air_jumps > 0):
 		if coyote > 0:
@@ -64,20 +70,23 @@ func _physics_process(delta):
 		jump_buffer = 0
 		Audio.play_sfx("jump")
 	velocity.y = minf(velocity.y + 1100 * delta, 850)
-	if Input.is_action_just_pressed("dodge") and dodge_cooldown == 0:
+	if hit_stun == 0.0 and Input.is_action_just_pressed("dodge") and dodge_cooldown == 0:
 		Audio.play_sfx("dash")
 		dodge_left = 0.18
 		dodge_cooldown = 0.95
 	var target_speed: float = axis * speed * (1.15 if GameManager.boots else 1.0)
-	velocity.x = facing_direction.x * 650 if dodge_left > 0 else move_toward(velocity.x, target_speed, 2400 * delta)
+	if hit_stun > 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, 850.0 * delta)
+	else:
+		velocity.x = facing_direction.x * 650 if dodge_left > 0 else move_toward(velocity.x, target_speed, 2400 * delta)
 	move_and_slide()
-	if Input.is_action_just_pressed("attack") and attack_left == 0 and hammer_available() and not Input.is_action_just_pressed("hammer_throw"):
+	if hit_stun == 0.0 and Input.is_action_just_pressed("attack") and attack_left == 0 and hammer_available() and not Input.is_action_just_pressed("hammer_throw"):
 		Audio.play_sfx("swing")
 		attack_left = attack_cooldown
 		for body in attack_area.get_overlapping_bodies():
 			if body.is_in_group("enemies"):
 				body.take_damage(attack_damage + GameManager.bonus_damage, global_position)
-	if Input.is_action_just_pressed("hammer_throw") and GameManager.hammer_throw_unlocked and hammer_available() and attack_left == 0:
+	if hit_stun == 0.0 and Input.is_action_just_pressed("hammer_throw") and GameManager.hammer_throw_unlocked and hammer_available() and attack_left == 0:
 		Audio.play_sfx("throw")
 		var hammer = HAMMER.instantiate()
 		hammer.player = self
@@ -88,7 +97,7 @@ func _physics_process(delta):
 		hammer.position = get_tree().current_scene.to_local(launch_position)
 		get_tree().current_scene.add_child(hammer)
 		active_hammer = hammer
-	if Input.is_action_just_pressed("lightning") and GameManager.lightning_unlocked and lightning_left == 0:
+	if hit_stun == 0.0 and Input.is_action_just_pressed("lightning") and GameManager.lightning_unlocked and lightning_left == 0:
 		Audio.play_sfx("lightning")
 		lightning_left = 5.0
 		var effect = preload("res://scripts/thunder_effect.gd").new()
@@ -100,10 +109,11 @@ func _physics_process(delta):
 		get_tree().current_scene.add_child(effect)
 		effect.global_position = Vector2.ZERO
 		shake_left = 0.18
+		shake_strength = 24.0
 	shake_left = maxf(0.0, shake_left - delta)
 	var camera: Camera2D = get_viewport().get_camera_2d()
 	if is_instance_valid(camera):
-		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_left * 24.0 if shake_left > 0 else Vector2.ZERO
+		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_left * shake_strength if shake_left > 0 else Vector2.ZERO
 	var pose = "idle"
 	if dodge_left > 0:
 		pose = "dodge"
@@ -123,7 +133,10 @@ func _physics_process(delta):
 		stretch = Vector2(1.52, 1.18)
 	anim.scale = anim.scale.lerp(stretch, 1.0 - exp(-18.0 * delta))
 	anim.rotation = lerpf(anim.rotation, clampf(velocity.x / 650.0, -1.0, 1.0) * 0.09, 1.0 - exp(-15.0 * delta))
-	anim.modulate.a = 0.55 if hurt_left > 0 else 1.0
+	if hit_stun > 0.10:
+		anim.modulate = Color(2.5, 1.4, 1.4)
+	else:
+		anim.modulate = Color(1.0, 1.0, 1.0, 0.45 if hurt_left > 0.0 and int(hurt_left * 18.0) % 2 == 0 else 1.0)
 	var show_effects = attack_left > attack_cooldown - 0.15
 	if show_effects != effects_visible:
 		effects_visible = show_effects
@@ -135,13 +148,25 @@ func recover_from_pit(point: Vector2):
 	if not dead:
 		position = point
 		velocity = Vector2.ZERO
+		hit_stun = 0.0
 		air_jumps = 1
 		hurt_left = 1.2
-func take_damage(amount: int):
+func take_damage(amount: int, source: Vector2 = Vector2.INF, heavy: bool = false):
 	if dead or (amount < 999 and (dodge_left > 0 or hurt_left > 0)):
 		return
-	Audio.play_sfx("hurt")
-	hurt_left = 0.65
+	Audio.play_sfx("player_hit_heavy" if heavy else "player_hit")
+	hurt_left = 0.85
+	if source != Vector2.INF:
+		hit_direction = signf(global_position.x - source.x)
+		if is_zero_approx(hit_direction):
+			hit_direction = -facing_direction.x
+		hit_stun = 0.28 if heavy else 0.20
+		velocity = Vector2(hit_direction * (470.0 if heavy else 340.0), -245.0 if heavy else -175.0)
+		attack_left = 0.0
+		jump_buffer = 0.0
+		coyote = 0.0
+	shake_left = 0.24 if heavy else 0.16
+	shake_strength = 42.0 if heavy else 30.0
 	health = maxi(0, health - (roundi(amount * 0.8) if GameManager.shield else amount))
 	health_changed.emit(health, max_health)
 	if health == 0:

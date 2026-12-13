@@ -81,7 +81,7 @@ func _physics_process(delta):
 					Audio.play_sfx("boss_attack")
 				else:
 					Audio.play_sfx("enemy_attack")
-				player.take_damage(damage)
+				player.take_damage(damage, global_position, body_radius > 20 or variant == 2)
 			attack_left = attack_interval
 	if is_on_floor() and velocity.x != 0:
 		var ahead = global_position + Vector2(signf(velocity.x) * 24, 0)

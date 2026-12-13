@@ -24,7 +24,7 @@ func hit(body):
         return
     if body.is_in_group("player"):
         spent = true
-        body.take_damage(damage)
+        body.take_damage(damage, body.global_position - direction * 32.0, true)
         queue_free()
 func _draw():
     var tint = [Color.ORANGE, Color.CYAN, Color.VIOLET][kind]

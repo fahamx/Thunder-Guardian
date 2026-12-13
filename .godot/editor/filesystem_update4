@@ -5,3 +5,7 @@ res://scripts/settings.gd
 res://scripts/enemy.gd
 res://scripts/hammer.gd
 res://scripts/player.gd
+res://scripts/boss_projectile.gd
+res://scripts/enemy_shot.gd
+res://scripts/trap.gd
+res://scripts/game_manager.gd

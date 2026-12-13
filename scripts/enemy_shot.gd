@@ -18,7 +18,7 @@ func _physics_process(delta):
         queue_free()
 func _hit(body):
     if body.is_in_group("player"):
-        body.take_damage(damage)
+        body.take_damage(damage, body.global_position - direction * 32.0)
     queue_free()
 func _draw():
     draw_circle(Vector2.ZERO, 7, Color.MEDIUM_PURPLE)
