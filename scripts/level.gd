@@ -62,6 +62,9 @@ func _ready():
     camera.limit_bottom = 648
     camera.position_smoothing_enabled = true
     camera.position_smoothing_speed = 7
+    camera.drag_horizontal_enabled = true
+    camera.drag_left_margin = 0.12
+    camera.drag_right_margin = 0.12
     player.add_child(camera)
     remaining = [5,8,12][level_number-1]
     for i in range(remaining):
@@ -101,10 +104,11 @@ func _ready():
     $HUD.build(self)
     queue_redraw()
 func safe_x(x: float) -> float:
+    var result: float = clampf(x, 80.0, 3500.0)
     for pit in pits:
-        if x > pit.position.x - 45 and x < pit.end.x + 45:
-            return pit.end.x + 65
-    return x
+        if result > pit.position.x - 65 and result < pit.end.x + 65:
+            result = pit.end.x + 75
+    return clampf(result, 80.0, 3500.0)
 func _physics_process(delta):
     world_time += delta
     if player.dead:
@@ -175,6 +179,8 @@ func _draw():
                 var w = minf(32,r.end.x-x)
                 draw_texture_rect_region(tile,Rect2(x,r.position.y,w,minf(24,r.size.y)),Rect2(0,0,32,32))
         draw_line(r.position,Vector2(r.end.x,r.position.y),stone.lightened(0.4),3)
+        if r.size.y <= 24:
+            continue
         for x in range(int(r.position.x),int(r.end.x),48):
             draw_line(Vector2(x,r.position.y+24),Vector2(x,r.end.y),stone.darkened(0.45),1)
     draw_string(ThemeDB.fallback_font,Vector2(3230,460),"BOSS GATE",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.GOLD)

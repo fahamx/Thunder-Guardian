@@ -29,6 +29,8 @@ const HAMMER = preload("res://scenes/weapons/Hammer.tscn")
 var anim: AnimatedSprite2D
 var effects_visible := false
 var shake_left: float = 0.0
+var trail_left: float = 0.0
+var landing_left: float = 0.0
 func hammer_available() -> bool:
 	return not is_instance_valid(active_hammer)
 func _ready():
@@ -99,7 +101,17 @@ func _physics_process(delta):
 		velocity.x = move_toward(velocity.x, 0.0, 850.0 * delta)
 	else:
 		velocity.x = facing_direction.x * 650 if dodge_left > 0 else move_toward(velocity.x, target_speed, 2400 * delta)
+	var was_grounded: bool = is_on_floor()
+	var fall_speed: float = velocity.y
 	move_and_slide()
+	landing_left = maxf(0.0, landing_left - delta)
+	if not was_grounded and is_on_floor() and fall_speed > 180.0:
+		landing_left = 0.12
+		spawn_motion_fx(false)
+	trail_left -= delta
+	if dodge_left > 0.0 and trail_left <= 0.0:
+		trail_left = 0.045
+		spawn_motion_fx(true)
 	if hit_stun == 0.0 and Input.is_action_just_pressed("attack") and attack_left == 0 and hammer_available() and not Input.is_action_just_pressed("hammer_throw"):
 		Audio.play_sfx("swing")
 		combo_step = combo_step % 3 + 1
@@ -169,6 +181,8 @@ func _physics_process(delta):
 	var stretch := Vector2(1.35, 1.35)
 	if not is_on_floor():
 		stretch = Vector2(1.29, 1.42)
+	if landing_left > 0.0:
+		stretch = Vector2(1.48, 1.18)
 	if dodge_left > 0:
 		stretch = Vector2(1.52, 1.18)
 	anim.scale = anim.scale.lerp(stretch, 1.0 - exp(-18.0 * delta))
@@ -178,9 +192,18 @@ func _physics_process(delta):
 	else:
 		anim.modulate = Color(1.0, 1.0, 1.0, 0.0 if hurt_left > 0.0 and int(hurt_left * 18.0) % 2 == 0 else 1.0)
 	var show_effects = attack_left > attack_cooldown - 0.15
-	if show_effects != effects_visible:
+	if show_effects or show_effects != effects_visible:
 		effects_visible = show_effects
 		queue_redraw()
+func spawn_motion_fx(ghost: bool):
+	var fx = preload("res://scripts/motion_fx.gd").new()
+	fx.ghost = ghost
+	if ghost:
+		fx.texture = anim.sprite_frames.get_frame_texture(anim.animation, anim.frame)
+		fx.flip = anim.flip_h
+		fx.sprite_scale = anim.scale
+	get_tree().current_scene.add_child(fx)
+	fx.global_position = anim.global_position if ghost else global_position + Vector2(0, 14)
 func recover_from_pit(point: Vector2):
 	hurt_left = 0
 	dodge_left = 0
@@ -190,7 +213,7 @@ func recover_from_pit(point: Vector2):
 		velocity = Vector2.ZERO
 		hit_stun = 0.0
 		air_jumps = 1
-		hurt_left = 1.2
+		hurt_left = 2.0
 func take_damage(amount: int, source: Vector2 = Vector2.INF, heavy: bool = false):
 	if dead or (amount < 999 and (dodge_left > 0 or hurt_left > 0)):
 		return
@@ -228,5 +251,5 @@ func heal(amount: int):
 func _draw():
 	if attack_left > attack_cooldown - 0.15:
 		if combo_step == 3:
-			draw_arc(Vector2.ZERO, 76, 0, TAU, 48, Color("ffb84c"), 9, true)
+			draw_arc(Vector2.ZERO, 76, 0, TAU, 48, Color(1.0, 0.65, 0.25, clampf((attack_left - attack_cooldown + 0.15) / 0.15, 0.0, 1.0)), 5, true)
 		draw_arc(Vector2.ZERO, 48, -1.2 if facing_direction.x > 0 else 1.94, 1.2 if facing_direction.x > 0 else 4.34, 24, Color("ffda85"), 7, true)

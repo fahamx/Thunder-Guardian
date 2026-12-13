@@ -36,6 +36,7 @@ func play_sfx(key: String):
 	voice.stop()
 	voice.bus = bus
 	voice.volume_db = -4.0 if key.begins_with("player_hit") else -10.0
+	voice.pitch_scale = randf_range(0.92, 1.08) if key in ["hit", "swing", "player_hit", "player_hit_heavy", "enemy_attack"] else 1.0
 	voice.stream = SOUNDS[key]
 	voice.play()
 

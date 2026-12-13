@@ -1,6 +1,7 @@
 extends CanvasLayer
 var level: Node2D
 var surface: Control
+var shown_health: float = -1.0
 func build(world):
     level = world
     for child in get_children():
@@ -11,6 +12,10 @@ func build(world):
     surface.draw.connect(paint)
 var refresh_left := 0.0
 func _process(delta):
+    if is_instance_valid(level):
+        if shown_health < 0.0:
+            shown_health = level.player.health
+        shown_health = move_toward(shown_health, float(level.player.health), delta * 75.0)
     refresh_left -= delta
     if refresh_left <= 0 and is_instance_valid(surface):
         refresh_left = 0.1
@@ -31,7 +36,8 @@ func paint():
     var muted = Color("a9bdd4")
     panel(Rect2(16,12,310,84))
     label_at(Vector2(30,35), "GUARDIAN  /  VITALITY", 16, muted)
-    bar(Rect2(30,44,280,17),float(p.health)/p.max_health,Color("e65c69"))
+    bar(Rect2(30,44,280,17),maxf(shown_health, float(p.health))/p.max_health,Color("f6bd73"))
+    surface.draw_rect(Rect2(30,44,280 * clampf(float(p.health)/p.max_health,0.0,1.0),17),Color("e65c69"))
     label_at(Vector2(30,82), "%d / %d HP" % [p.health,p.max_health],16)
     label_at(Vector2(190,82), "GOLD  %d" % GameManager.gold,16,gold)
     panel(Rect2(340,12,470,84))
@@ -53,5 +59,13 @@ func paint():
         label_at(Vector2(320,129), level.BOSS_NAMES[level.level_number-1] + ("  /  ENRAGED" if b.enraged else ""),18,gold)
         bar(Rect2(320,139,512,15),float(b.health)/b.max_health,Color("b64c82"))
         label_at(Vector2(700,129), "%d / %d" % [b.health,b.max_health],14)
+        var status: String = "PHASE %d" % b.phase
+        if b.windup > 0.0 or not b.chain.is_empty():
+            status += "  |  COMBO %d/%d  %s" % [b.chain_step,b.chain_total,b.attack_name]
+        elif b.state in ["recover", "stagger"]:
+            status += "  |  COUNTER WINDOW"
+        elif b.state in ["intro", "transition"]:
+            status += "  |  " + b.state.to_upper()
+        label_at(Vector2(320,168), status, 12, gold)
     panel(Rect2(16,610,1120,28))
     label_at(Vector2(30,630), "%s/%s Move   %s Jump   %s Attack   %s Retry   ESC Settings" % [Settings.key_name("move_left"), Settings.key_name("move_right"), Settings.key_name("jump"), Settings.key_name("attack"), Settings.key_name("retry")],15,muted)
