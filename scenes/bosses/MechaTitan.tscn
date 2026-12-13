@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="Script" path="res://scripts/boss.gd" id="1"]
+[sub_resource type="CircleShape2D" id="body"]
+radius = 26.0
+[node name="MechaTitan" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 7
+script = ExtResource("1")
+max_health = 500
+speed = 85.0
+damage = 30
+attack_range = 46.0
+body_radius = 26.0
+body_color = Color(0.8, 0.5, 0.2, 1)
+special_damage = 45
+special_radius = 150.0
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("body")
