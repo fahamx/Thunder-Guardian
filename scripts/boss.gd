@@ -53,6 +53,8 @@ func _physics_process(delta):
 			aim = Vector2.RIGHT
 		attack_name = ["IRON BOULDER", "PLASMA VOLLEY", "SHADOW BARRAGE"][GameManager.current_level - 1]
 		windup = 0.8 if not enraged else 0.6
+		state = "recover"
+		state_left = 0.5
 		anim.stop()
 		anim.play("attack")
 		Audio.play_sfx("boss_warning")

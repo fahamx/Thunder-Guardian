@@ -8,6 +8,10 @@ signal defeated
 @export var body_radius: float = 14.0
 @export var body_color: Color = Color.INDIAN_RED
 @export_enum("Grunt", "Runner", "Brute", "Shooter") var variant: int = 0
+var state := "patrol"
+var state_left := 0.0
+var attack_dir := 1.0
+var patrol_dir := 1.0
 var health: int
 var dead := false
 var attack_left := 0.0
@@ -64,37 +68,66 @@ func _physics_process(delta):
 		return
 	var dx = player.global_position.x - global_position.x
 	velocity.y = minf(velocity.y + 1100 * delta, 850)
-	velocity.x = 0
-	if absf(dx) < 650:
-		if absf(dx) > attack_range - 5:
-			velocity.x = signf(dx) * speed
-		elif absf(player.global_position.y - global_position.y) < 55 and attack_left == 0:
-			if variant == 3 and body_radius <= 20:
-				var shot = preload("res://scripts/enemy_shot.gd").new()
-				shot.position = get_tree().current_scene.to_local(global_position + Vector2(signf(dx) * 20, -8))
-				shot.direction = Vector2(signf(dx), 0)
-				shot.damage = damage
-				get_tree().current_scene.add_child(shot)
-				Audio.play_sfx("shoot")
-			else:
-				if body_radius > 20:
-					Audio.play_sfx("boss_attack")
+	state_left = maxf(0.0, state_left - delta)
+	var distance: float = absf(dx)
+	var aligned: bool = absf(player.global_position.y - global_position.y) < 55.0
+	var direction: float = signf(dx) if dx != 0 else attack_dir
+	var desired := 0.0
+	match state:
+		"windup":
+			if state_left <= 0.0:
+				if variant == 3 and body_radius <= 20:
+					var shot = preload("res://scripts/enemy_shot.gd").new()
+					shot.position = get_tree().current_scene.to_local(global_position + Vector2(attack_dir * 20, -8))
+					shot.direction = Vector2(attack_dir, 0)
+					shot.damage = damage
+					get_tree().current_scene.add_child(shot)
+					Audio.play_sfx("shoot")
 				else:
-					Audio.play_sfx("enemy_attack")
-				player.take_damage(damage, global_position, body_radius > 20 or variant == 2)
-			attack_left = attack_interval
-	if is_on_floor() and velocity.x != 0:
+					Audio.play_sfx("boss_attack" if body_radius > 20 else "enemy_attack")
+					if aligned and distance <= attack_range + 12.0 and direction == attack_dir:
+						player.take_damage(damage, global_position, body_radius > 20 or variant == 2)
+				state = "recover"
+				state_left = randf_range(0.45, 0.85) + (0.35 if variant == 2 else 0.0)
+				attack_left = attack_interval
+		"recover":
+			desired = -attack_dir * speed * 0.55
+			if state_left <= 0.0:
+				state = "approach"
+		_:
+			if distance > 650.0:
+				state = "patrol"
+				if state_left <= 0.0:
+					patrol_dir *= -1.0
+					state_left = randf_range(0.8, 1.8)
+				desired = patrol_dir * speed * 0.35
+			else:
+				state = "approach"
+				if variant == 3 and distance < 125.0:
+					desired = -direction * speed
+				elif distance > attack_range - 5.0:
+					desired = direction * speed
+				elif aligned and attack_left <= 0.0:
+					state = "windup"
+					attack_dir = direction
+					state_left = (0.65 if variant == 2 or body_radius > 20 else 0.25 if variant == 1 else 0.42) + randf_range(0.0, 0.18)
+	velocity.x = move_toward(velocity.x, desired, 900.0 * delta)
+	if is_on_floor() and absf(velocity.x) > 1.0:
 		var ahead = global_position + Vector2(signf(velocity.x) * 24, 0)
 		var query = PhysicsRayQueryParameters2D.create(ahead, ahead + Vector2(0, 65), 4)
 		if get_world_2d().direct_space_state.intersect_ray(query).is_empty():
-			velocity.y = -560
+			if state == "approach" and distance > 90.0 and direction == signf(velocity.x):
+				velocity.y = -560
+			else:
+				velocity.x = 0.0
+				patrol_dir *= -1.0
 	move_and_slide()
 	if position.y > 700:
 		position = Vector2(get_tree().current_scene.safe_x(position.x), 470)
 		velocity = Vector2.ZERO
-	anim.play("attack" if attack_left > attack_interval - 0.3 else "walk" if absf(velocity.x) > 0 else "idle")
-	if dx != 0:
-		anim.flip_h = dx < 0
+	anim.play("attack" if state == "windup" or state == "recover" else "walk" if absf(velocity.x) > 0 else "idle")
+	anim.flip_h = (attack_dir if state == "windup" else direction) < 0
+	anim.modulate = Color(1.6, 1.2, 0.65) if state == "windup" else base_tint
 func react_to_hit(delta: float) -> bool:
 	if hit_left <= 0.0:
 		return false
@@ -124,6 +157,13 @@ func take_damage(amount: int, source: Vector2 = Vector2.INF):
 	if body_radius <= 20:
 		velocity.y = -95.0
 		attack_left = maxf(attack_left, 0.25)
+		state = "recover"
+		state_left = 0.35
+	var impact = preload("res://scripts/impact_fx.gd").new()
+	impact.amount = amount
+	impact.direction = away
+	get_tree().current_scene.add_child(impact)
+	impact.global_position = global_position + Vector2(0, -10)
 	var sparks = CPUParticles2D.new()
 	sparks.emitting = false
 	sparks.one_shot = true

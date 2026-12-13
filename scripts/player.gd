@@ -11,6 +11,7 @@ var dodge_left := 0.0
 var dodge_cooldown := 0.0
 var dead := false
 var hurt_left := 0.0
+var phasing := false
 var hit_stun: float = 0.0
 var hit_direction: float = 1.0
 var shake_strength: float = 24.0
@@ -48,6 +49,17 @@ func _physics_process(delta):
 	dodge_left = maxf(0, dodge_left - delta)
 	dodge_cooldown = maxf(0, dodge_cooldown - delta)
 	hurt_left = maxf(0, hurt_left - delta)
+	if hurt_left > 0.0:
+		phasing = true
+	elif phasing:
+		var clear := true
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if global_position.distance_to(enemy.global_position) < 24.0 + enemy.body_radius:
+				clear = false
+				break
+		phasing = not clear
+	set_collision_mask_value(2, not phasing)
+	set_collision_layer_value(1, not phasing)
 	hit_stun = maxf(0.0, hit_stun - delta)
 	coyote = 0.12 if is_on_floor() else maxf(0, coyote - delta)
 	if is_on_floor():
@@ -136,7 +148,7 @@ func _physics_process(delta):
 	if hit_stun > 0.10:
 		anim.modulate = Color(2.5, 1.4, 1.4)
 	else:
-		anim.modulate = Color(1.0, 1.0, 1.0, 0.45 if hurt_left > 0.0 and int(hurt_left * 18.0) % 2 == 0 else 1.0)
+		anim.modulate = Color(1.0, 1.0, 1.0, 0.0 if hurt_left > 0.0 and int(hurt_left * 18.0) % 2 == 0 else 1.0)
 	var show_effects = attack_left > attack_cooldown - 0.15
 	if show_effects != effects_visible:
 		effects_visible = show_effects
@@ -155,7 +167,8 @@ func take_damage(amount: int, source: Vector2 = Vector2.INF, heavy: bool = false
 	if dead or (amount < 999 and (dodge_left > 0 or hurt_left > 0)):
 		return
 	Audio.play_sfx("player_hit_heavy" if heavy else "player_hit")
-	hurt_left = 0.85
+	hurt_left = 2.0
+	phasing = true
 	if source != Vector2.INF:
 		hit_direction = signf(global_position.x - source.x)
 		if is_zero_approx(hit_direction):
@@ -168,6 +181,12 @@ func take_damage(amount: int, source: Vector2 = Vector2.INF, heavy: bool = false
 	shake_left = 0.24 if heavy else 0.16
 	shake_strength = 42.0 if heavy else 30.0
 	health = maxi(0, health - (roundi(amount * 0.8) if GameManager.shield else amount))
+	var impact = preload("res://scripts/impact_fx.gd").new()
+	impact.amount = amount
+	impact.direction = hit_direction
+	impact.tint = Color("ff785c")
+	get_tree().current_scene.add_child(impact)
+	impact.global_position = global_position + Vector2(0, -12)
 	health_changed.emit(health, max_health)
 	if health == 0:
 		dead = true
@@ -177,5 +196,4 @@ func heal(amount: int):
 	health_changed.emit(health, max_health)
 func _draw():
 	if attack_left > attack_cooldown - 0.15:
-		draw_circle(Vector2.ZERO, 55, Color(0.3, 0.8, 1, 0.22))
-		draw_arc(Vector2.ZERO, 55, 0, TAU, 48, Color.SKY_BLUE, 3)
+		draw_arc(Vector2.ZERO, 48, -1.2 if facing_direction.x > 0 else 1.94, 1.2 if facing_direction.x > 0 else 4.34, 24, Color("ffda85"), 7, true)
