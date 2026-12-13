@@ -170,6 +170,10 @@ func _physics_process(delta):
 				if body.health < before:
 					gain_soul(15 if combo_step == 3 else 11)
 					landed = true
+		for platform in get_tree().get_nodes_in_group("breakable_platforms"):
+			var offset: Vector2 = platform.global_position-global_position
+			if absf(offset.x) <= platform.size.x/2 + 45 and ((pogo and offset.y > 0 and offset.y < 95) or (not pogo and absf(offset.y) < 55 and offset.x*facing_direction.x >= -platform.size.x/2)):
+				platform.damage_platform(1)
 		if landed:
 			if pogo:
 				velocity.y = -420.0

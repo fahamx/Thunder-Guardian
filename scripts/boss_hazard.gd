@@ -16,7 +16,17 @@ func _physics_process(delta: float):
     if not is_instance_valid(owner_boss) or owner_boss.dead:
         queue_free()
         return
+    var previous_age := age
     age += delta
+    if previous_age < warning and age >= warning and mode in ["pillar", "floor"]:
+        var impact = preload("res://scripts/arena_impact.gd").new()
+        impact.tint = tint
+        impact.strength = 1.2 if mode == "floor" else 0.8
+        impact.position = position
+        get_parent().add_child(impact)
+        for platform in get_tree().get_nodes_in_group("breakable_platforms"):
+            if absf(platform.global_position.x-global_position.x) <= extent + platform.size.x/2 and (mode == "pillar" or platform.global_position.y >= global_position.y-150):
+                platform.damage_platform(1)
     if age >= warning + lifetime:
         queue_free()
         return

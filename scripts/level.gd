@@ -53,6 +53,9 @@ func _ready():
         platforms.append(Rect2(x+145.0,y-rng.randf_range(80.0,105.0),120,24))
     terrain.append_array(platforms)
     for r in terrain:
+        if r.size.y == 24 and platforms.find(r) % 2 == 0:
+            add_breakable(r)
+            continue
         var wall = StaticBody2D.new()
         wall.collision_layer = 4
         wall.collision_mask = 0
@@ -179,10 +182,13 @@ func enter_door():
 func setup_boss_room():
     arena_active = true
     terrain = [Rect2(0,540,1152,120), Rect2(-32,-200,32,860), Rect2(1152,-200,32,860)]
-    if level_number == 2:
-        terrain.append(Rect2(220,420,180,24))
-        terrain.append(Rect2(750,420,180,24))
+    terrain.append(Rect2(220,420,180,24))
+    terrain.append(Rect2(750,420,180,24))
+    terrain.append(Rect2(480,345,150,24))
     for r in terrain:
+        if r.size.y == 24:
+            add_breakable(r)
+            continue
         var wall := StaticBody2D.new()
         wall.collision_layer = 4
         wall.collision_mask = 0
@@ -211,6 +217,8 @@ func retry_boss():
     if cleared or not arena_active:
         get_tree().reload_current_scene()
         return
+    for platform in get_tree().get_nodes_in_group("breakable_platforms"):
+        platform.restore()
     if is_instance_valid(boss):
         boss.dead = true
         boss.remove_from_group("enemies")
@@ -284,6 +292,8 @@ func _draw():
         for i in range(int(pit.position.x), int(pit.end.x), 18):
             draw_colored_polygon(PackedVector2Array([Vector2(i,648),Vector2(i+9,608),Vector2(i+18,648)]),Color("b56b52"))
     for r in terrain:
+        if r in breakable_rects:
+            continue
         draw_rect(r,stone.darkened(0.25))
         if tile != null:
             for x in range(int(r.position.x),int(r.end.x),32):
@@ -294,3 +304,12 @@ func _draw():
             continue
         for x in range(int(r.position.x),int(r.end.x),48):
             draw_line(Vector2(x,r.position.y+24),Vector2(x,r.end.y),stone.darkened(0.45),1)
+
+var breakable_rects: Array[Rect2] = []
+func add_breakable(r: Rect2):
+    breakable_rects.append(r)
+    var platform = preload("res://scripts/breakable_platform.gd").new()
+    platform.size = r.size
+    platform.position = r.get_center()
+    platform.tint = [Color("8d8273"),Color("596675"),Color("665178")][level_number-1]
+    add_child(platform)

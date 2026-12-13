@@ -19,6 +19,8 @@ var active_hit := false
 var taunt_text := ""
 var taunt_left := 0.0
 var kind: int
+var drawn_pose: Sprite2D
+var pose_textures: Array[Texture2D] = []
 var arena_min := 2990.0
 var arena_max := 3540.0
 func _ready():
@@ -26,12 +28,21 @@ func _ready():
 	kind = clampi(GameManager.current_level - 1, 0, 2)
 	anim.scale *= 1.5
 	anim.position.y = body_radius - 180.0 * anim.scale.y + 4.0
+	var key: String = ["iron", "mecha", "dark"][kind]
+	for i in range(48):
+		pose_textures.append(load("res://assets/%s_cycle_%02d.png" % [key,i]))
+	drawn_pose = Sprite2D.new()
+	drawn_pose.z_index = 2
+	drawn_pose.scale = anim.scale * 1.25
+	drawn_pose.position.y = body_radius - 170.0 * drawn_pose.scale.y
+	add_child(drawn_pose)
 	pose_scale = anim.scale
 	pose_position = anim.position
 	state = "intro"
 	state_left = 1.8
 	duration = 1.8
 	speak(0)
+	update_drawn_pose()
 func _physics_process(delta):
 	if dead:
 		return
@@ -97,6 +108,7 @@ func _physics_process(delta):
 		position = Vector2(get_tree().current_scene.safe_x(position.x), 470)
 		velocity = Vector2.ZERO
 	update_pose(delta)
+	update_drawn_pose()
 	queue_redraw()
 func enter_state(next: String, seconds: float):
 	state = next
@@ -155,6 +167,14 @@ func execute_move():
 	fx.aim = aim
 	fx.position = get_tree().current_scene.to_local(mark if attack_name in ["MISSILE", "VOID"] else global_position)
 	get_tree().current_scene.add_child(fx)
+	if attack_name in ["QUAKE", "SWING", "BLINK SLASH", "CHARGE", "ROCKET DASH"]:
+		var impact = preload("res://scripts/arena_impact.gd").new()
+		impact.tint = [Color.ORANGE, Color.CYAN, Color.VIOLET][kind]
+		impact.position = get_tree().current_scene.to_local(Vector2(clampf(global_position.x + signf(aim.x)*55, arena_min, arena_max),540))
+		get_tree().current_scene.add_child(impact)
+		for platform in get_tree().get_nodes_in_group("breakable_platforms"):
+			if absf(platform.global_position.x-global_position.x) < 190 + platform.size.x/2 and absf(platform.global_position.y-global_position.y) < 170:
+				platform.damage_platform(1)
 	match attack_name:
 		"SUMMON":
 			speak(3)
@@ -317,3 +337,35 @@ func speak(index: int):
 	var lines = [["Your storm cannot break my iron!", "My armor cracks, not my will!", "Face the fury of iron!", "Rise, fallen warriors!"], ["Threat detected.", "Activating combat protocol.", "Reactor limit removed.", "Deploying support units."], ["Even thunder fades in the abyss.", "The shadows awaken.", "Your light ends here.", "Come forth, lost souls!"]]
 	taunt_text = lines[kind][index]
 	taunt_left = 2.6
+
+func update_drawn_pose():
+	var progress := clampf(1.0-state_left/maxf(duration,0.01),0.0,1.0)
+	var tick := int(Time.get_ticks_msec() / 125.0)
+	var frames: Array[int] = [0,1,2,3,16,17,18,19]
+	var index := tick % frames.size()
+	var special := attack_name in ["QUAKE", "DEBRIS", "FLOOR", "RAIN", "PORTALS", "VOID", "RING", "SUMMON", "SHADOW"]
+	var alternate := attack_name in ["LEAP", "CHARGE", "ROCKET DASH", "SWEEP"]
+	var base := 32 if alternate else 16 if special else 0
+	var row := 12 if special or alternate else 8
+	match state:
+		"approach":
+			frames = [4,5,6,7,20,21,22,23]
+			index = tick % frames.size() if absf(velocity.x) > 10.0 else 0
+		"windup":
+			frames = [base+row,base+row+1]
+			index = mini(int(progress*2),1)
+		"active":
+			frames = [base+row+2,base+row+3]
+			index = mini(int(progress*2),1)
+		"link", "recover", "stagger":
+			frames = [base+row+3,base+row+2,0,1,2,3]
+			index = mini(int(progress*frames.size()),frames.size()-1)
+		"intro", "transition":
+			frames = [32,33,34,35,44,45,46,47]
+			index = mini(int(progress*frames.size()),frames.size()-1)
+	var frame_index := frames[index]
+	drawn_pose.texture = pose_textures[frame_index]
+	drawn_pose.flip_h = anim.flip_h
+	drawn_pose.modulate = anim.modulate
+	drawn_pose.position.y = body_radius - 170.0 * drawn_pose.scale.y
+	anim.visible = false
