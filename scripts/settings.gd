@@ -1,6 +1,6 @@
 extends CanvasLayer
 const PATH = "user://settings.cfg"
-const ACTIONS = {"move_left":"Move left", "move_right":"Move right", "jump":"Jump / double jump", "attack":"Hammer attack", "dodge":"Dash", "hammer_throw":"Throw hammer", "lightning":"Lightning", "retry":"Restart level"}
+const ACTIONS = {"move_left":"Move left", "move_right":"Move right", "jump":"Jump / double jump", "attack":"Hammer attack", "dodge":"Dash", "hammer_throw":"Throw hammer", "lightning":"Lightning", "retry":"Restart level", "pause_game":"Settings / pause"}
 const BUSES = ["Master", "Music", "BossMusic", "Movement", "PlayerAttack", "EnemyAttack", "BossAttack", "Damage", "Pickups", "Events"]
 var defaults := {}
 var config := ConfigFile.new()
@@ -13,6 +13,13 @@ var was_paused := false
 func _ready():
     process_mode = Node.PROCESS_MODE_ALWAYS
     layer = 100
+    if not InputMap.has_action("pause_game"):
+        InputMap.add_action("pause_game")
+    var pad = {"move_left":[["axis",0,-1],["pad",13]],"move_right":[["axis",0,1],["pad",14]],"jump":[["pad",0]],"attack":[["pad",2]],"dodge":[["pad",1]],"hammer_throw":[["pad",3]],"lightning":[["pad",10]],"retry":[["pad",4]],"pause_game":[["pad",6]]}
+    for action in pad:
+        InputMap.action_set_deadzone(action, 0.35)
+        for entry in pad[action]:
+            InputMap.action_add_event(action, decode(entry))
     for action in ACTIONS:
         defaults[action] = InputMap.action_get_events(action)
     config.load(PATH)
@@ -29,8 +36,12 @@ func _ready():
                 var event = decode(entry)
                 if event != null:
                     InputMap.action_add_event(action, event)
+            if not saved.any(func(e): return e[0] == "pad" or e[0] == "axis"):
+                for event in defaults[action]:
+                    if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+                        InputMap.action_add_event(action, event)
 func decode(entry):
-    if not entry is Array or entry.size() != 2:
+    if not entry is Array or entry.size() < 2:
         return null
     if entry[0] == "key":
         var event = InputEventKey.new()
@@ -40,18 +51,39 @@ func decode(entry):
         var event = InputEventMouseButton.new()
         event.button_index = int(entry[1])
         return event
+    if entry[0] == "pad":
+        var event = InputEventJoypadButton.new()
+        event.button_index = int(entry[1])
+        event.device = -1
+        return event
+    if entry[0] == "axis" and entry.size() == 3:
+        var event = InputEventJoypadMotion.new()
+        event.axis = int(entry[1])
+        event.axis_value = float(entry[2])
+        event.device = -1
+        return event
     return null
 func encode(event):
     if event is InputEventKey:
         return ["key", event.physical_keycode]
+    if event is InputEventJoypadButton:
+        return ["pad", event.button_index]
+    if event is InputEventJoypadMotion:
+        return ["axis", event.axis, int(signf(event.axis_value))]
     return ["mouse", event.button_index]
-func key_name(action: String) -> String:
+func key_name(action: String, all_inputs: bool = false) -> String:
     var names := PackedStringArray()
     for event in InputMap.action_get_events(action):
         if event is InputEventKey:
             names.append(OS.get_keycode_string(event.physical_keycode))
         elif event is InputEventMouseButton:
             names.append({1:"LMB",2:"RMB",3:"MMB"}.get(event.button_index, "Mouse %d" % event.button_index))
+        elif event is InputEventJoypadButton:
+            if all_inputs or names.is_empty():
+                names.append("Pad " + str(event.button_index))
+        elif event is InputEventJoypadMotion:
+            if all_inputs or names.is_empty():
+                names.append("Axis %d%s" % [event.axis, "+" if event.axis_value > 0 else "-"])
     return "/".join(names)
 func apply_audio(bus: String):
     var idx = AudioServer.get_bus_index(bus)
@@ -76,7 +108,7 @@ func _input(event):
             status.text = "Binding cancelled."
             get_viewport().set_input_as_handled()
             return
-        if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed and event.button_index in [1,2,3,8,9]):
+        if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed and event.button_index in [1,2,3,8,9]) or (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.75):
             get_viewport().set_input_as_handled()
             var entry = encode(event)
             for action in ACTIONS:
@@ -86,15 +118,21 @@ func _input(event):
                     if encode(old) == entry:
                         status.text = "Already assigned to " + ACTIONS[action] + ". Choose another key."
                         return
-            InputMap.action_erase_events(capture)
+            var is_pad = entry[0] in ["pad", "axis"]
+            for old in InputMap.action_get_events(capture):
+                if (encode(old)[0] in ["pad", "axis"]) == is_pad:
+                    InputMap.action_erase_event(capture, old)
             InputMap.action_add_event(capture, decode(entry))
-            config.set_value("keys", capture, [entry])
+            var saved := []
+            for old in InputMap.action_get_events(capture):
+                saved.append(encode(old))
+            config.set_value("keys", capture, saved)
             save()
             capture = ""
             refresh_keys()
             status.text = "Binding saved."
         return
-    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+    if (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE) or event.is_action_pressed("pause_game"):
         get_viewport().set_input_as_handled()
         if is_instance_valid(overlay):
             close()
@@ -181,6 +219,7 @@ func open():
     resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     footer.add_child(resume)
     resume.pressed.connect(close)
+    resume.grab_focus()
 func make_tab(tabs: TabContainer, title: String) -> VBoxContainer:
     var scroll = ScrollContainer.new()
     scroll.name = title
@@ -193,10 +232,10 @@ func make_tab(tabs: TabContainer, title: String) -> VBoxContainer:
 func begin_capture(action: String):
     capture = action
     refresh_keys()
-    status.text = "Press a key or mouse button. Escape cancels."
+    status.text = "Press a key, mouse button, pad button or move a stick. Escape cancels."
 func refresh_keys():
     for action in key_buttons:
-        key_buttons[action].text = "Press input..." if action == capture else key_name(action)
+        key_buttons[action].text = "Press input..." if action == capture else key_name(action, true)
 func close():
     capture = ""
     if is_instance_valid(overlay):

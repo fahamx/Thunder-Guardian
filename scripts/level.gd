@@ -10,6 +10,9 @@ var boss: Node2D
 var cleared := false
 var terrain: Array[Rect2] = []
 var tile: Texture2D
+var pits: Array[Rect2] = []
+var checkpoint := Vector2(120,490)
+var world_time := 0.0
 @onready var player = $Player
 func _ready():
     Audio.play_music(["city", "factory", "fortress"][level_number-1])
@@ -17,7 +20,14 @@ func _ready():
     GameManager.hammer_throw_unlocked = level_number >= 2
     GameManager.lightning_unlocked = level_number >= 3
     tile = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_tiles.png")
-    terrain.append(Rect2(0,540,3600,120))
+    var cursor := 0.0
+    for i in range(level_number + 1):
+        var x := 850.0 + i * 610.0
+        var width := 100.0 + level_number * 20.0
+        terrain.append(Rect2(cursor,540,x-cursor,120))
+        pits.append(Rect2(x,540,width,120))
+        cursor = x + width
+    terrain.append(Rect2(cursor,540,3600-cursor,120))
     terrain.append(Rect2(-32,0,32,660))
     terrain.append(Rect2(3600,0,32,660))
     for i in range(6):
@@ -47,7 +57,7 @@ func _ready():
     remaining = [5,8,12][level_number-1]
     for i in range(remaining):
         var enemy = ENEMY.instantiate()
-        enemy.position = Vector2(400 + i * 2600.0 / remaining, 500)
+        enemy.position = Vector2(safe_x(400 + i * 2600.0 / remaining), 500)
         enemy.max_health = [60, 105, 165][level_number-1]
         enemy.damage = [8, 13, 19][level_number-1]
         enemy.speed = [90.0, 112.0, 135.0][level_number-1]
@@ -57,10 +67,51 @@ func _ready():
         add_child(enemy)
     for i in range(6):
         spawn_item(Vector2(440+i*450,415-(i%2)*20), 1 if i == 2 else 4)
-        spawn_item(Vector2(650+i*450,510),0)
+        spawn_item(Vector2(safe_x(650+i*450),510),0)
     spawn_item(Vector2(580,310),2 if level_number == 1 else 3)
+    for i in range(level_number + 2):
+        var trap = preload("res://scripts/trap.gd").new()
+        trap.position = Vector2(safe_x(560 + i * 570), 540)
+        trap.kind = level_number - 1
+        trap.phase = i * 0.73
+        add_child(trap)
+    var motes = CPUParticles2D.new()
+    motes.position = Vector2(1800,280)
+    motes.amount = 75
+    motes.lifetime = 8.0
+    motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+    motes.emission_rect_extents = Vector2(1800,240)
+    motes.direction = Vector2(0,-1)
+    motes.gravity = Vector2(0,-4)
+    motes.initial_velocity_min = 8
+    motes.initial_velocity_max = 22
+    motes.scale_amount_min = 1
+    motes.scale_amount_max = 3
+    motes.color = [Color(0.8,0.9,1,0.4),Color(1,0.6,0.25,0.5),Color(0.7,0.4,1,0.5)][level_number-1]
+    add_child(motes)
     $HUD.build(self)
     queue_redraw()
+func safe_x(x: float) -> float:
+    for pit in pits:
+        if x > pit.position.x - 45 and x < pit.end.x + 45:
+            return pit.end.x + 65
+    return x
+func _physics_process(delta):
+    world_time += delta
+    if player.dead:
+        return
+    if player.is_on_floor() and absf(player.position.y - 526) < 5:
+        var safe := true
+        for pit in pits:
+            if player.position.x > pit.position.x - 65 and player.position.x < pit.end.x + 65:
+                safe = false
+        for trap in get_tree().get_nodes_in_group("world_traps"):
+            if absf(trap.position.x - player.position.x) < 65:
+                safe = false
+        if safe:
+            checkpoint = Vector2(player.position.x, 490)
+    if player.position.y > 700:
+        player.recover_from_pit(checkpoint)
 func spawn_item(pos: Vector2, kind: int):
     var item = ITEM.instantiate()
     item.position = pos
@@ -68,7 +119,7 @@ func spawn_item(pos: Vector2, kind: int):
     add_child(item)
 func mob_defeated(enemy):
     remaining -= 1
-    call_deferred("spawn_item", Vector2(enemy.position.x,510), 4)
+    call_deferred("spawn_item", Vector2(safe_x(enemy.position.x),510), 4)
     if remaining == 0:
         call_deferred("spawn_boss")
 func spawn_boss():
@@ -104,6 +155,10 @@ func _draw():
         for j in range(3):
             draw_rect(Rect2(x+22,555-h+j*35,12,19),sky.lightened(0.22))
             draw_rect(Rect2(x+65,555-h+j*35,12,19),sky.lightened(0.22))
+    for pit in pits:
+        draw_rect(pit, Color("10111e"))
+        for i in range(int(pit.position.x), int(pit.end.x), 18):
+            draw_colored_polygon(PackedVector2Array([Vector2(i,648),Vector2(i+9,608),Vector2(i+18,648)]),Color("b56b52"))
     for r in terrain:
         draw_rect(r,stone.darkened(0.25))
         if tile != null:

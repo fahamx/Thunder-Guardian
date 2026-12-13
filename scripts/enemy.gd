@@ -72,7 +72,15 @@ func _physics_process(delta):
                     Audio.play_sfx("enemy_attack")
                 player.take_damage(damage)
             attack_left = attack_interval
+    if is_on_floor() and velocity.x != 0:
+        var ahead = global_position + Vector2(signf(velocity.x) * 24, 0)
+        var query = PhysicsRayQueryParameters2D.create(ahead, ahead + Vector2(0, 65), 4)
+        if get_world_2d().direct_space_state.intersect_ray(query).is_empty():
+            velocity.y = -560
     move_and_slide()
+    if position.y > 700:
+        position = Vector2(get_tree().current_scene.safe_x(position.x), 470)
+        velocity = Vector2.ZERO
     anim.play("attack" if attack_left > attack_interval - 0.3 else "walk" if absf(velocity.x) > 0 else "idle")
     if dx != 0:
         anim.flip_h = dx < 0

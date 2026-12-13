@@ -26,6 +26,9 @@ func _physics_process(delta):
         velocity.x = 0
         velocity.y = minf(velocity.y + 1100 * delta, 850)
         move_and_slide()
+        if position.y > 700:
+            position = Vector2(get_tree().current_scene.safe_x(position.x), 470)
+            velocity = Vector2.ZERO
         anim.flip_h = aim.x < 0
         anim.modulate = Color(1.5, 1.2, 0.8)
         if windup <= 0:

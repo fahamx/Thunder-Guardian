@@ -38,3 +38,4 @@ func _ready():
     quit.text = "Quit"
     box.add_child(quit)
     quit.pressed.connect(get_tree().quit)
+    start.grab_focus()
