@@ -41,7 +41,7 @@ func paint():
     panel(Rect2(824,12,312,84))
     label_at(Vector2(838,35), "ABILITIES",15,muted)
     label_at(Vector2(838,57), Settings.key_name("dodge") + " Dash" if p.dodge_cooldown <= 0 else Settings.key_name("dodge") + " %.1fs" % p.dodge_cooldown,15)
-    label_at(Vector2(980,57), Settings.key_name("hammer_throw") + " Hammer" if GameManager.hammer_throw_unlocked else Settings.key_name("hammer_throw") + " Locked",15,Color.WHITE if GameManager.hammer_throw_unlocked else muted)
+    label_at(Vector2(980,57), (Settings.key_name("hammer_throw") + " Ready" if p.hammer_available() else "Hammer away") if GameManager.hammer_throw_unlocked else Settings.key_name("hammer_throw") + " Locked",15,Color.WHITE if GameManager.hammer_throw_unlocked else muted)
     label_at(Vector2(838,80), (Settings.key_name("lightning") + " Lightning" if p.lightning_left <= 0 else Settings.key_name("lightning") + " %.1fs" % p.lightning_left) if GameManager.lightning_unlocked else Settings.key_name("lightning") + " Locked",15)
     label_at(Vector2(980,80), "Jump + jump",15,muted)
     if is_instance_valid(level.boss):

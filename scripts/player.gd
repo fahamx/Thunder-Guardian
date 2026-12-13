@@ -20,6 +20,9 @@ const HAMMER = preload("res://scenes/weapons/Hammer.tscn")
 @onready var attack_area: Area2D = $AttackArea
 var anim: AnimatedSprite2D
 var effects_visible := false
+var shake_left: float = 0.0
+func hammer_available() -> bool:
+	return not is_instance_valid(active_hammer)
 func _ready():
 	anim = AnimatedSprite2D.new()
 	anim.sprite_frames = preload("res://assets/player.tres")
@@ -68,13 +71,13 @@ func _physics_process(delta):
 	var target_speed: float = axis * speed * (1.15 if GameManager.boots else 1.0)
 	velocity.x = facing_direction.x * 650 if dodge_left > 0 else move_toward(velocity.x, target_speed, 2400 * delta)
 	move_and_slide()
-	if Input.is_action_just_pressed("attack") and attack_left == 0:
+	if Input.is_action_just_pressed("attack") and attack_left == 0 and hammer_available() and not Input.is_action_just_pressed("hammer_throw"):
 		Audio.play_sfx("swing")
 		attack_left = attack_cooldown
 		for body in attack_area.get_overlapping_bodies():
 			if body.is_in_group("enemies"):
 				body.take_damage(attack_damage + GameManager.bonus_damage, global_position)
-	if Input.is_action_just_pressed("hammer_throw") and GameManager.hammer_throw_unlocked and not is_instance_valid(active_hammer):
+	if Input.is_action_just_pressed("hammer_throw") and GameManager.hammer_throw_unlocked and hammer_available() and attack_left == 0:
 		Audio.play_sfx("throw")
 		var hammer = HAMMER.instantiate()
 		hammer.player = self
@@ -88,9 +91,19 @@ func _physics_process(delta):
 	if Input.is_action_just_pressed("lightning") and GameManager.lightning_unlocked and lightning_left == 0:
 		Audio.play_sfx("lightning")
 		lightning_left = 5.0
+		var effect = preload("res://scripts/thunder_effect.gd").new()
+		effect.targets.append(global_position)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if global_position.distance_to(enemy.global_position) <= 180:
+				effect.targets.append(enemy.global_position)
 				enemy.take_damage(75, global_position)
+		get_tree().current_scene.add_child(effect)
+		effect.global_position = Vector2.ZERO
+		shake_left = 0.18
+	shake_left = maxf(0.0, shake_left - delta)
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	if is_instance_valid(camera):
+		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_left * 24.0 if shake_left > 0 else Vector2.ZERO
 	var pose = "idle"
 	if dodge_left > 0:
 		pose = "dodge"
@@ -111,7 +124,7 @@ func _physics_process(delta):
 	anim.scale = anim.scale.lerp(stretch, 1.0 - exp(-18.0 * delta))
 	anim.rotation = lerpf(anim.rotation, clampf(velocity.x / 650.0, -1.0, 1.0) * 0.09, 1.0 - exp(-15.0 * delta))
 	anim.modulate.a = 0.55 if hurt_left > 0 else 1.0
-	var show_effects = attack_left > attack_cooldown - 0.15 or lightning_left > 4.7
+	var show_effects = attack_left > attack_cooldown - 0.15
 	if show_effects != effects_visible:
 		effects_visible = show_effects
 		queue_redraw()
@@ -141,7 +154,3 @@ func _draw():
 	if attack_left > attack_cooldown - 0.15:
 		draw_circle(Vector2.ZERO, 55, Color(0.3, 0.8, 1, 0.22))
 		draw_arc(Vector2.ZERO, 55, 0, TAU, 48, Color.SKY_BLUE, 3)
-
-	if lightning_left > 4.7:
-		draw_circle(Vector2.ZERO, 180, Color(0.4, 0.7, 1, 0.18))
-		draw_arc(Vector2.ZERO, 180, 0, TAU, 64, Color.WHITE, 4)
