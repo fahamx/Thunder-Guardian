@@ -5,6 +5,7 @@ var damage := 20
 var age := 0.0
 var spent := false
 func _ready():
+    add_to_group("boss_shots")
     collision_layer = 0
     collision_mask = 1
     var shape = CollisionShape2D.new()

@@ -8,6 +8,8 @@ const BOSS_NAMES = ["Iron Crusher", "Mecha Titan", "Dark Overlord"]
 var remaining := 0
 var boss: Node2D
 var cleared := false
+var arena_active := false
+var arena_gate: StaticBody2D
 var terrain: Array[Rect2] = []
 var tile: Texture2D
 var backdrop: Texture2D
@@ -30,7 +32,7 @@ func _ready():
     print("Level seed: ", map_seed)
     var cursor := 0.0
     for i in range(level_number + 1):
-        var x := 780.0 + i * 570.0 + rng.randf_range(-85.0, 85.0)
+        var x := 650.0 + i * 520.0 + rng.randf_range(-65.0, 65.0)
         var width := rng.randf_range(85.0, 105.0 + level_number * 15.0)
         terrain.append(Rect2(cursor,540,x-cursor,120))
         pits.append(Rect2(x,540,width,120))
@@ -39,7 +41,7 @@ func _ready():
     terrain.append(Rect2(-32,0,32,660))
     terrain.append(Rect2(3600,0,32,660))
     for i in range(6):
-        var x: float = 320.0 + i * 450.0 + rng.randf_range(-65.0, 65.0)
+        var x: float = 320.0 + i * 420.0 + rng.randf_range(-65.0, 65.0)
         var y: float = rng.randf_range(405.0, 455.0)
         platforms.append(Rect2(x,y,rng.randf_range(145.0,200.0),24))
         platforms.append(Rect2(x+145.0,y-rng.randf_range(80.0,105.0),120,24))
@@ -118,6 +120,8 @@ func _physics_process(delta):
     world_time += delta
     if player.dead:
         return
+    if remaining == 0 and not arena_active and not cleared and player.position.x >= 3020:
+        begin_arena()
     if player.is_on_floor() and absf(player.position.y - 526) < 5:
         var safe := true
         for pit in pits:
@@ -139,7 +143,64 @@ func mob_defeated(enemy):
     remaining -= 1
     call_deferred("spawn_item", Vector2(safe_x(enemy.position.x),510), 4)
     if remaining == 0:
-        call_deferred("spawn_boss")
+        queue_redraw()
+func begin_arena():
+    arena_active = true
+    arena_gate = StaticBody2D.new()
+    arena_gate.collision_layer = 4
+    arena_gate.collision_mask = 0
+    arena_gate.position = Vector2(2960, 270)
+    var shape := CollisionShape2D.new()
+    var rect := RectangleShape2D.new()
+    rect.size = Vector2(20,540)
+    shape.shape = rect
+    arena_gate.add_child(shape)
+    add_child(arena_gate)
+    if level_number == 2:
+        for x in [3090.0, 3410.0]:
+            var r := Rect2(x-65,430,130,24)
+            terrain.append(r)
+            var platform := StaticBody2D.new()
+            platform.collision_layer = 4
+            platform.collision_mask = 0
+            platform.position = r.get_center()
+            var cs := CollisionShape2D.new()
+            var rs := RectangleShape2D.new()
+            rs.size = r.size
+            cs.shape = rs
+            cs.one_way_collision = true
+            platform.add_child(cs)
+            add_child(platform)
+    queue_redraw()
+    spawn_boss()
+func retry_boss():
+    if cleared or not arena_active:
+        get_tree().reload_current_scene()
+        return
+    if is_instance_valid(boss):
+        boss.dead = true
+        boss.remove_from_group("enemies")
+        boss.queue_free()
+    for hazard in get_tree().get_nodes_in_group("boss_hazards"):
+        hazard.queue_free()
+    for shot in get_tree().get_nodes_in_group("boss_shots"):
+        shot.queue_free()
+    if is_instance_valid(player.active_hammer):
+        player.active_hammer.queue_free()
+        player.active_hammer = null
+    player.position = Vector2(3040,490)
+    player.velocity = Vector2.ZERO
+    player.dead = false
+    player.hurt_left = 1.0
+    player.hit_stun = 0.0
+    player.dodge_left = 0.0
+    player.attack_left = 0.0
+    player.lightning_left = 0.0
+    player.soul = 0
+    player.rage = 0.0
+    player.rage_left = 0.0
+    player.heal(player.max_health)
+    spawn_boss()
 func spawn_boss():
     if player.dead:
         return
@@ -154,6 +215,13 @@ func boss_defeated():
     if not cleared and not player.dead:
         Audio.play_sfx("victory")
         cleared = true
+        if is_instance_valid(arena_gate):
+            arena_gate.queue_free()
+        for shot in get_tree().get_nodes_in_group("boss_shots"):
+            shot.queue_free()
+        for hazard in get_tree().get_nodes_in_group("boss_hazards"):
+            hazard.queue_free()
+        queue_redraw()
         player.set_physics_process(false)
         var outro = preload("res://scripts/chapter_intro.gd").new()
         outro.chapter = level_number
@@ -163,7 +231,10 @@ func boss_defeated():
         GameManager.next_level()
 func _unhandled_input(event):
     if event.is_action_pressed("retry") and not event.is_echo():
-        get_tree().call_deferred("reload_current_scene")
+        if arena_active and not cleared:
+            call_deferred("retry_boss")
+        else:
+            get_tree().call_deferred("reload_current_scene")
 func _draw():
     var sky = [Color("253d60"),Color("202b38"),Color("29203e")][level_number-1]
     var stone = [Color("8d8273"),Color("596675"),Color("665178")][level_number-1]
@@ -183,4 +254,9 @@ func _draw():
             continue
         for x in range(int(r.position.x),int(r.end.x),48):
             draw_line(Vector2(x,r.position.y+24),Vector2(x,r.end.y),stone.darkened(0.45),1)
-    draw_string(ThemeDB.fallback_font,Vector2(3230,460),"BOSS GATE",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.GOLD)
+    if arena_active and not cleared:
+        draw_rect(Rect2(2950,0,20,540),Color("725c45"))
+        for y in range(0,540,32):
+            draw_line(Vector2(2950,y),Vector2(2970,y+16),Color.GOLD,2)
+    elif remaining == 0:
+        draw_string(ThemeDB.fallback_font,Vector2(3000,460),"ENTER BOSS ARENA",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.GOLD)

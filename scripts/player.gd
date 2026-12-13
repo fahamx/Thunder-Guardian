@@ -295,7 +295,11 @@ func take_damage(amount: int, source: Vector2 = Vector2.INF, heavy: bool = false
 	health_changed.emit(health, max_health)
 	if health == 0:
 		dead = true
-		get_tree().call_deferred("reload_current_scene")
+		var level = get_tree().current_scene
+		if level.has_method("retry_boss"):
+			level.call_deferred("retry_boss")
+		else:
+			get_tree().call_deferred("reload_current_scene")
 func gain_rage(amount: float):
 	if rage_left <= 0.0:
 		rage = minf(100.0, rage + amount)
