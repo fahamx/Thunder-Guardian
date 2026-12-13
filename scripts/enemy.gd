@@ -29,8 +29,8 @@ func _ready():
 	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	anim.play("idle")
 	add_child(anim)
-	anim.scale = Vector2(0.3375, 0.3375)
-	anim.position.y = -body_radius * 0.6
+	anim.scale = Vector2.ONE * (0.27 if body_radius > 20 else 0.22)
+	anim.position.y = body_radius - (180.0 if body_radius > 20 else 140.0) * anim.scale.y + 4.0
 	add_to_group("enemies")
 	if body_radius <= 20:
 		match variant:

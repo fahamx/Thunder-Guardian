@@ -130,6 +130,12 @@ func execute_move():
 	enter_state("active", 0.48 if attack_name in ["CHARGE", "ROCKET DASH"] else 0.30)
 	anim.stop()
 	anim.play("attack")
+	var fx = preload("res://scripts/boss_burst.gd").new()
+	fx.kind = kind
+	fx.move_name = attack_name
+	fx.aim = aim
+	fx.position = get_tree().current_scene.to_local(mark if attack_name in ["MISSILE", "VOID"] else global_position)
+	get_tree().current_scene.add_child(fx)
 	match attack_name:
 		"SWING", "BLINK SLASH":
 			if absf(target_player.global_position.x-global_position.x) < 125.0 and absf(target_player.global_position.y-global_position.y) < 75.0 and (target_player.global_position.x-global_position.x)*aim.x >= 0.0:

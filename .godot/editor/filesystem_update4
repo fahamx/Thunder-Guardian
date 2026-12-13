@@ -23,3 +23,5 @@ res://scripts/contact_shadow.gd
 res://scripts/menu.gd
 res://scripts/thunder_effect.gd
 res://scripts/victory.gd
+res://scripts/impact_fx.gd
+res://scripts/motion_fx.gd
