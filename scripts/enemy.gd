@@ -26,10 +26,10 @@ func _ready():
 	if body_radius > 20:
 		key = ["iron", "mecha", "dark"][clampi(GameManager.current_level - 1, 0, 2)]
 	anim.sprite_frames = load("res://assets/" + key + ".tres")
-	anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	anim.play("idle")
 	add_child(anim)
-	anim.scale = Vector2(1.35, 1.35)
+	anim.scale = Vector2(0.3375, 0.3375)
 	anim.position.y = -body_radius * 0.6
 	add_to_group("enemies")
 	if body_radius <= 20:

@@ -11,3 +11,15 @@ res://scripts/trap.gd
 res://scripts/game_manager.gd
 res://scripts/hud.gd
 res://scripts/level.gd
+res://assets/player.tres
+res://scenes/bosses/DarkOverlord.tscn
+res://scenes/bosses/IronCrusher.tscn
+res://scenes/bosses/MechaTitan.tscn
+res://scenes/enemies/Enemy.tscn
+res://scenes/items/Item.tscn
+res://scenes/ui/Menu.tscn
+res://scenes/weapons/Hammer.tscn
+res://scripts/contact_shadow.gd
+res://scripts/menu.gd
+res://scripts/thunder_effect.gd
+res://scripts/victory.gd

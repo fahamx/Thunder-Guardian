@@ -1,0 +1,1 @@
+Difficulty and HUD update. Enemy base HP 60/105/165; runner 70%, brute 165%. Boss HP 350/600/950. Boss projectiles are telegraphed and use procedural visuals, existing attack sprite frames and existing audio. Projectiles pass through terrain. HUD is drawn at the 1152x648 design resolution. Runtime testing required.

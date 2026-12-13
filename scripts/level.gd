@@ -10,6 +10,7 @@ var boss: Node2D
 var cleared := false
 var terrain: Array[Rect2] = []
 var tile: Texture2D
+var backdrop: Texture2D
 var pits: Array[Rect2] = []
 var checkpoint := Vector2(120,490)
 var world_time := 0.0
@@ -23,6 +24,7 @@ func _ready():
     GameManager.hammer_throw_unlocked = level_number >= 2
     GameManager.lightning_unlocked = level_number >= 3
     tile = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_tiles.png")
+    backdrop = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_backdrop.jpg")
     rng.randomize()
     map_seed = rng.seed
     print("Level seed: ", map_seed)
@@ -156,18 +158,7 @@ func _unhandled_input(event):
 func _draw():
     var sky = [Color("253d60"),Color("202b38"),Color("29203e")][level_number-1]
     var stone = [Color("8d8273"),Color("596675"),Color("665178")][level_number-1]
-    draw_rect(Rect2(0,0,3600,648),sky)
-    draw_circle(Vector2(780,180),85,sky.lightened(0.38))
-    for i in range(32):
-        var x = i*120.0
-        var h = 110.0 + (i*73)%230
-        var r = Rect2(x,540-h,100,h)
-        draw_rect(r,sky.darkened(0.35))
-        if level_number != 2:
-            draw_colored_polygon(PackedVector2Array([Vector2(x-8,540-h),Vector2(x+50,500-h),Vector2(x+108,540-h)]),sky.darkened(0.48))
-        for j in range(3):
-            draw_rect(Rect2(x+22,555-h+j*35,12,19),sky.lightened(0.22))
-            draw_rect(Rect2(x+65,555-h+j*35,12,19),sky.lightened(0.22))
+    draw_texture_rect(backdrop, Rect2(0,0,3600,648), false)
     for pit in pits:
         draw_rect(pit, Color("10111e"))
         for i in range(int(pit.position.x), int(pit.end.x), 18):

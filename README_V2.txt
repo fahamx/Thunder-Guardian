@@ -1,0 +1,1 @@
+Visual update preview: new four-frame player artwork, resampled existing enemy/boss sheets, three procedural scenic backdrops and terrain textures. Existing gameplay retained. Runtime not tested; Godot executable unavailable. New enemy artwork, parallax and additional animation states remain pending.

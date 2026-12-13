@@ -36,14 +36,14 @@ func hammer_available() -> bool:
 func _ready():
 	anim = AnimatedSprite2D.new()
 	anim.sprite_frames = preload("res://assets/player.tres")
-	anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	anim.play("idle")
 	add_child(anim)
 	anim.z_index = 1
 	var shadow = preload("res://scripts/contact_shadow.gd").new()
 	shadow.setup()
 	add_child(shadow)
-	anim.scale = Vector2(1.35, 1.35)
+	anim.scale = Vector2(0.3375, 0.3375)
 	anim.position.y = -12
 	add_to_group("player")
 	health = max_health
@@ -178,13 +178,13 @@ func _physics_process(delta):
 	anim.flip_h = facing_direction.x < 0
 	if anim.animation != pose:
 		anim.play(pose)
-	var stretch := Vector2(1.35, 1.35)
+	var stretch := Vector2(0.3375, 0.3375)
 	if not is_on_floor():
-		stretch = Vector2(1.29, 1.42)
+		stretch = Vector2(0.3225, 0.355)
 	if landing_left > 0.0:
-		stretch = Vector2(1.48, 1.18)
+		stretch = Vector2(0.37, 0.295)
 	if dodge_left > 0:
-		stretch = Vector2(1.52, 1.18)
+		stretch = Vector2(0.38, 0.295)
 	anim.scale = anim.scale.lerp(stretch, 1.0 - exp(-18.0 * delta))
 	anim.rotation = lerpf(anim.rotation, clampf(velocity.x / 650.0, -1.0, 1.0) * 0.09, 1.0 - exp(-15.0 * delta))
 	if hit_stun > 0.10:
