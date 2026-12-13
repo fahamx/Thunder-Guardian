@@ -20,6 +20,8 @@ var target_player: Node2D
 var hit_left: float = 0.0
 var knockback: float = 0.0
 var health_bar: Node2D
+var rethink := 0.0
+var flank_dir := 1.0
 var base_tint: Color = Color.WHITE
 func _ready():
 	anim = AnimatedSprite2D.new()
@@ -78,6 +80,20 @@ func _physics_process(delta):
 	var aligned: bool = absf(player.global_position.y - global_position.y) < 55.0
 	var direction: float = signf(dx) if dx != 0 else attack_dir
 	var desired := 0.0
+	rethink = maxf(0.0, rethink - delta)
+	if rethink <= 0.0:
+		rethink = randf_range(0.5, 1.1)
+		flank_dir = -1.0 if randf() < 0.5 else 1.0
+	var nearby_attackers := 0
+	var separation := 0.0
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if other == self or other.dead or other.body_radius > 20:
+			continue
+		var gap: Vector2 = global_position - other.global_position
+		if absf(gap.y) < 45.0 and absf(gap.x) < 45.0:
+			separation += signf(gap.x) if absf(gap.x) > 1.0 else flank_dir
+		if other.state == "windup" and other.global_position.distance_to(player.global_position) < 150.0:
+			nearby_attackers += 1
 	match state:
 		"windup":
 			if state_left <= 0.0:
@@ -112,10 +128,18 @@ func _physics_process(delta):
 					desired = -direction * speed
 				elif distance > attack_range - 5.0:
 					desired = direction * speed
-				elif aligned and attack_left <= 0.0:
+				elif aligned and attack_left <= 0.0 and (nearby_attackers < 1 or variant == 3):
 					state = "windup"
 					attack_dir = direction
 					state_left = (0.65 if variant == 2 or body_radius > 20 else 0.25 if variant == 1 else 0.42) + randf_range(0.0, 0.18)
+	if state == "approach":
+		if nearby_attackers > 0 and distance < attack_range + 30.0 and variant != 3:
+			desired = -direction * speed * 0.45
+		desired += clampf(separation, -1.0, 1.0) * speed * 0.65
+		if is_on_floor() and distance < 180.0 and player.global_position.y < global_position.y - 65.0 and variant != 3:
+			velocity.y = -510.0
+		if variant == 1 and distance > attack_range and distance < 120.0:
+			desired *= 1.25
 	velocity.x = move_toward(velocity.x, desired, 900.0 * delta)
 	if is_on_floor() and absf(velocity.x) > 1.0:
 		var ahead = global_position + Vector2(signf(velocity.x) * 24, 0)
@@ -131,6 +155,7 @@ func _physics_process(delta):
 		position = Vector2(get_tree().current_scene.safe_x(position.x), 470)
 		velocity = Vector2.ZERO
 	anim.play("attack" if state == "windup" or state == "recover" else "walk" if absf(velocity.x) > 0 else "idle")
+	health_bar.queue_redraw()
 	anim.flip_h = (attack_dir if state == "windup" else direction) < 0
 	anim.modulate = Color(1.6, 1.2, 0.65) if state == "windup" else base_tint
 func react_to_hit(delta: float) -> bool:

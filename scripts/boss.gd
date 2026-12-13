@@ -16,6 +16,8 @@ var stagger := 0.0
 var pose_scale := Vector2.ONE
 var pose_position := Vector2.ZERO
 var active_hit := false
+var taunt_text := ""
+var taunt_left := 0.0
 var kind: int
 var arena_min := 2990.0
 var arena_max := 3540.0
@@ -29,6 +31,7 @@ func _ready():
 	state = "intro"
 	state_left = 1.8
 	duration = 1.8
+	speak(0)
 func _physics_process(delta):
 	if dead:
 		return
@@ -36,11 +39,13 @@ func _physics_process(delta):
 		target_player = get_tree().get_first_node_in_group("player")
 	if not is_instance_valid(target_player):
 		return
+	taunt_left = maxf(0.0, taunt_left - delta)
 	hit_left = maxf(0.0, hit_left - delta)
 	state_left = maxf(0.0, state_left - delta)
 	var next_phase: int = 3 if health <= max_health * 0.35 else 2 if health <= max_health * 0.7 else 1
 	if next_phase > phase:
 		phase = next_phase
+		speak(phase - 1)
 		enraged = phase == 3
 		chain.clear()
 		clear_hazards()
@@ -117,6 +122,8 @@ func build_chain(distance: float):
 		chain.remove_at(1)
 	if phase == 3:
 		chain.append(["DEBRIS", "RAIN", "PORTALS"][kind])
+	if phase >= 2 and randf() < 0.55:
+		chain.append("SUMMON")
 	chain_total = chain.size()
 	chain_step = 0
 func start_move():
@@ -149,6 +156,16 @@ func execute_move():
 	fx.position = get_tree().current_scene.to_local(mark if attack_name in ["MISSILE", "VOID"] else global_position)
 	get_tree().current_scene.add_child(fx)
 	match attack_name:
+		"SUMMON":
+			speak(3)
+			for i in range(2 if phase == 2 else 3):
+				var spirit = preload("res://scripts/boss_spirit.gd").new()
+				spirit.owner_boss = self
+				spirit.kind = kind
+				spirit.damage = maxi(8, roundi(special_damage * 0.5))
+				spirit.position = get_tree().current_scene.to_local(Vector2(clampf(global_position.x + (i-1)*90, arena_min, arena_max), global_position.y-90-i*18))
+				spirit.add_to_group("boss_shots")
+				get_tree().current_scene.add_child(spirit)
 		"SWEEP":
 			hazard("sweep", global_position, 650.0, 0.55, 1.1, aim)
 		"RAIN", "DEBRIS":
@@ -227,17 +244,35 @@ func update_pose(delta: float):
 		tint = Color(1.5,0.8,1.5)
 	else:
 		anim.play("walk" if absf(velocity.x)>10 else "idle")
+	if state in ["windup", "active"]:
+		var wave: float = sin(progress * PI)
+		match attack_name:
+			"SWING", "BLINK SLASH":
+				tilt = aim.x * (-0.35 if state == "windup" else 0.55 * wave)
+			"LEAP", "QUAKE":
+				stretch = Vector2(0.85, 1.25) if state == "active" else Vector2(1.2, 0.72)
+			"CHARGE", "ROCKET DASH":
+				tilt = aim.x * 0.45
+				stretch = Vector2(1.2, 0.85)
+			"SUMMON", "PORTALS", "RING":
+				stretch = Vector2.ONE * (1.0 + wave * 0.23)
+				tint = Color(1.3, 0.85, 1.6)
+			"SWEEP", "PLASMA", "RAIN":
+				tilt = -aim.x * 0.15 * wave
+				tint = Color(0.65, 1.5, 1.8)
 	if phase == 3 and state not in ["windup", "recover", "stagger"]:
 		tint = tint * Color(1.35,0.8,0.85,1.0)
 		stretch *= 1.08
 	anim.flip_h = aim.x < 0 if state in ["windup","active"] else target_player.global_position.x < global_position.x
 	anim.scale = anim.scale.lerp(pose_scale*stretch, minf(delta*15,1.0))
 	anim.rotation = lerpf(anim.rotation, tilt, minf(delta*15,1.0))
-	anim.position = pose_position
+	anim.position = pose_position + Vector2(0, -12.0 * sin(progress * PI) if state == "active" and attack_name in ["SUMMON", "PORTALS", "RING"] else 0.0)
 	anim.modulate = Color(2.4,2.4,2.4) if hit_left > 0.08 else tint
 func _draw():
 	super._draw()
 	var tint: Color = [Color.ORANGE, Color.CYAN, Color.VIOLET][kind]
+	if taunt_left > 0.0:
+		draw_string(ThemeDB.fallback_font, Vector2(-180,-180), taunt_text, HORIZONTAL_ALIGNMENT_CENTER, 360, 17, Color.WHITE)
 	if state in ["windup", "active"]:
 		var strong: bool = state == "active"
 		var color := Color(tint, 0.95 if strong else 0.5)
@@ -277,3 +312,8 @@ func clear_hazards():
 	for effect in get_tree().get_nodes_in_group("boss_hazards"):
 		if effect.owner_boss == self:
 			effect.queue_free()
+
+func speak(index: int):
+	var lines = [["Your storm cannot break my iron!", "My armor cracks, not my will!", "Face the fury of iron!", "Rise, fallen warriors!"], ["Threat detected.", "Activating combat protocol.", "Reactor limit removed.", "Deploying support units."], ["Even thunder fades in the abyss.", "The shadows awaken.", "Your light ends here.", "Come forth, lost souls!"]]
+	taunt_text = lines[kind][index]
+	taunt_left = 2.6
