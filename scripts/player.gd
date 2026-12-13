@@ -19,6 +19,7 @@ var active_hammer: Node2D
 const HAMMER = preload("res://scenes/weapons/Hammer.tscn")
 @onready var attack_area: Area2D = $AttackArea
 var anim: AnimatedSprite2D
+var effects_visible := false
 func _ready():
     anim = AnimatedSprite2D.new()
     anim.sprite_frames = preload("res://assets/player.tres")
@@ -99,7 +100,10 @@ func _physics_process(delta):
     anim.flip_h = facing_direction.x < 0
     anim.play(pose)
     anim.modulate.a = 0.55 if hurt_left > 0 else 1.0
-    queue_redraw()
+    var show_effects = attack_left > attack_cooldown - 0.15 or lightning_left > 4.7
+    if show_effects != effects_visible:
+        effects_visible = show_effects
+        queue_redraw()
 func take_damage(amount: int):
     if dead or (amount < 999 and (dodge_left > 0 or hurt_left > 0)):
         return

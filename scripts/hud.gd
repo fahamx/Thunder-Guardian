@@ -9,8 +9,11 @@ func build(world):
     surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(surface)
     surface.draw.connect(paint)
-func _process(_delta):
-    if is_instance_valid(surface):
+var refresh_left := 0.0
+func _process(delta):
+    refresh_left -= delta
+    if refresh_left <= 0 and is_instance_valid(surface):
+        refresh_left = 0.1
         surface.queue_redraw()
 func label_at(pos: Vector2, value: String, size: int, tint: Color = Color.WHITE):
     surface.draw_string(ThemeDB.fallback_font, pos, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, tint)
@@ -37,9 +40,9 @@ func paint():
     label_at(Vector2(356,82), "Enemies remaining: %d" % level.remaining if level.remaining > 0 else "Boss gate open — head right",15,muted)
     panel(Rect2(824,12,312,84))
     label_at(Vector2(838,35), "ABILITIES",15,muted)
-    label_at(Vector2(838,57), "SHIFT  Dash" if p.dodge_cooldown <= 0 else "SHIFT  %.1fs" % p.dodge_cooldown,15)
-    label_at(Vector2(980,57), "Q  Hammer" if GameManager.hammer_throw_unlocked else "Q  Locked",15,Color.WHITE if GameManager.hammer_throw_unlocked else muted)
-    label_at(Vector2(838,80), ("E  Lightning" if p.lightning_left <= 0 else "E  %.1fs" % p.lightning_left) if GameManager.lightning_unlocked else "E  Locked",15)
+    label_at(Vector2(838,57), Settings.key_name("dodge") + " Dash" if p.dodge_cooldown <= 0 else Settings.key_name("dodge") + " %.1fs" % p.dodge_cooldown,15)
+    label_at(Vector2(980,57), Settings.key_name("hammer_throw") + " Hammer" if GameManager.hammer_throw_unlocked else Settings.key_name("hammer_throw") + " Locked",15,Color.WHITE if GameManager.hammer_throw_unlocked else muted)
+    label_at(Vector2(838,80), (Settings.key_name("lightning") + " Lightning" if p.lightning_left <= 0 else Settings.key_name("lightning") + " %.1fs" % p.lightning_left) if GameManager.lightning_unlocked else Settings.key_name("lightning") + " Locked",15)
     label_at(Vector2(980,80), "Jump + jump",15,muted)
     if is_instance_valid(level.boss):
         var b = level.boss
@@ -48,4 +51,4 @@ func paint():
         bar(Rect2(320,139,512,15),float(b.health)/b.max_health,Color("b64c82"))
         label_at(Vector2(700,129), "%d / %d" % [b.health,b.max_health],14)
     panel(Rect2(16,610,1120,28))
-    label_at(Vector2(30,630), "A / D  Move     SPACE  Double jump     LMB  Attack     SHIFT  Dash     Q  Throw     E  Lightning     R  Retry",15,muted)
+    label_at(Vector2(30,630), "%s/%s Move   %s Jump   %s Attack   %s Retry   ESC Settings" % [Settings.key_name("move_left"), Settings.key_name("move_right"), Settings.key_name("jump"), Settings.key_name("attack"), Settings.key_name("retry")],15,muted)

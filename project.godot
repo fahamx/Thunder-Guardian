@@ -4,6 +4,7 @@ config/name="Thunder Guardian: Stormbound"
 run/main_scene="res://scenes/ui/Menu.tscn"
 [autoload]
 GameManager="*res://scripts/game_manager.gd"
+Settings="*res://scripts/settings.gd"
 Audio="*res://scripts/audio.gd"
 [display]
 window/size/viewport_width=1152
@@ -52,4 +53,9 @@ attack={
 jump={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":32), Object(InputEventKey,"physical_keycode":87)]
+}
+
+retry={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":82)]
 }

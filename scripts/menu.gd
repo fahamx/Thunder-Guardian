@@ -30,6 +30,10 @@ func _ready():
     start.custom_minimum_size.y = 55
     box.add_child(start)
     start.pressed.connect(GameManager.restart_game)
+    var settings = Button.new()
+    settings.text = "Settings"
+    box.add_child(settings)
+    settings.pressed.connect(Settings.open)
     var quit = Button.new()
     quit.text = "Quit"
     box.add_child(quit)

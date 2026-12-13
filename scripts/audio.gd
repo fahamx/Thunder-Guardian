@@ -1,5 +1,6 @@
 extends Node
 const SOUNDS = {
+    "enemy_attack": preload("res://assets/audio/swing.wav"),
     "boss_warning": preload("res://assets/audio/boss_warning.wav"),
     "boss_attack": preload("res://assets/audio/boss_attack.wav"),
     "jump": preload("res://assets/audio/jump.wav"),
@@ -15,14 +16,24 @@ const SOUNDS = {
     "boss": preload("res://assets/audio/boss.wav"),
     "victory": preload("res://assets/audio/victory.wav"),
 }
+const GROUPS = {"jump":"Movement", "dash":"Movement", "swing":"PlayerAttack", "throw":"PlayerAttack", "lightning":"PlayerAttack", "shoot":"EnemyAttack", "enemy_attack":"EnemyAttack", "boss_warning":"BossAttack", "boss_attack":"BossAttack", "hurt":"Damage", "hit":"Damage", "pickup":"Pickups", "defeat":"Events", "boss":"Events", "victory":"Events"}
+var voices: Array[AudioStreamPlayer] = []
+var next_voice := 0
 func play_sfx(key: String):
     if not SOUNDS.has(key):
         return
-    var voice = AudioStreamPlayer.new()
+    var bus = GROUPS.get(key, "Events")
+    if AudioServer.is_bus_mute(AudioServer.get_bus_index(bus)) or AudioServer.is_bus_mute(0):
+        return
+    var voice: AudioStreamPlayer = voices[next_voice]
+    for candidate in voices:
+        if not candidate.playing:
+            voice = candidate
+            break
+    next_voice = (next_voice + 1) % voices.size()
+    voice.stop()
+    voice.bus = bus
     voice.stream = SOUNDS[key]
-    voice.volume_db = -10
-    add_child(voice)
-    voice.finished.connect(voice.queue_free)
     voice.play()
 
 const MUSIC = {
@@ -35,6 +46,12 @@ const MUSIC = {
 }
 var music_player: AudioStreamPlayer
 func _ready():
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    for i in range(16):
+        var voice = AudioStreamPlayer.new()
+        voice.volume_db = -10
+        add_child(voice)
+        voices.append(voice)
     music_player = AudioStreamPlayer.new()
     music_player.volume_db = -15
     add_child(music_player)
@@ -43,5 +60,8 @@ func play_music(key: String):
         return
     var track: AudioStreamOggVorbis = MUSIC[key]
     track.loop = true
+    music_player.bus = "BossMusic" if key == "boss_battle" else "Music"
+    if music_player.stream == track and music_player.playing:
+        return
     music_player.stream = track
     music_player.play()

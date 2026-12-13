@@ -86,8 +86,8 @@ func boss_defeated():
         Audio.play_sfx("victory")
         cleared = true
         GameManager.next_level()
-func _unhandled_key_input(event):
-    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+func _unhandled_input(event):
+    if event.is_action_pressed("retry") and not event.is_echo():
         get_tree().call_deferred("reload_current_scene")
 func _draw():
     var sky = [Color("253d60"),Color("202b38"),Color("29203e")][level_number-1]

@@ -15,7 +15,9 @@ func _physics_process(delta):
         enraged = true
         speed *= 1.2
         damage += 5
-    var target = get_tree().get_first_node_in_group("player")
+    if not is_instance_valid(target_player):
+        target_player = get_tree().get_first_node_in_group("player")
+    var target = target_player
     if not is_instance_valid(target):
         return
     recoil = maxf(0, recoil - delta)
@@ -31,6 +33,7 @@ func _physics_process(delta):
         queue_redraw()
         return
     super._physics_process(delta)
+    queue_redraw()
     anim.modulate = Color(1.15, 0.8, 0.8) if enraged else Color.WHITE
     if recoil > 0:
         anim.play("attack")

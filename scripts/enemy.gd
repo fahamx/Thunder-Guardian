@@ -12,6 +12,7 @@ var health: int
 var dead := false
 var attack_left := 0.0
 var anim: AnimatedSprite2D
+var target_player: Node2D
 func _ready():
     anim = AnimatedSprite2D.new()
     var key = ["raider", "robot", "shadow"][clampi(GameManager.current_level - 1, 0, 2)]
@@ -45,7 +46,9 @@ func _physics_process(delta):
     if dead:
         return
     attack_left = maxf(0, attack_left - delta)
-    var player = get_tree().get_first_node_in_group("player")
+    if not is_instance_valid(target_player):
+        target_player = get_tree().get_first_node_in_group("player")
+    var player = target_player
     if not is_instance_valid(player):
         return
     var dx = player.global_position.x - global_position.x
@@ -65,18 +68,20 @@ func _physics_process(delta):
             else:
                 if body_radius > 20:
                     Audio.play_sfx("boss_attack")
+                else:
+                    Audio.play_sfx("enemy_attack")
                 player.take_damage(damage)
             attack_left = attack_interval
     move_and_slide()
     anim.play("attack" if attack_left > attack_interval - 0.3 else "walk" if absf(velocity.x) > 0 else "idle")
     if dx != 0:
         anim.flip_h = dx < 0
-    queue_redraw()
 func take_damage(amount: int):
     if dead:
         return
     Audio.play_sfx("hit")
     health = maxi(0, health - amount)
+    queue_redraw()
     if health == 0:
         Audio.play_sfx("defeat")
         dead = true
