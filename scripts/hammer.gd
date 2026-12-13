@@ -17,7 +17,7 @@ func _physics_process(delta):
 		return
 	rotation += delta * 15
 	if returning:
-		global_position = global_position.move_toward(player.global_position + Vector2(0, -22), 650 * delta)
+		global_position = global_position.move_toward(player.global_position + Vector2(0, -22), (850 if player.rage_left > 0.0 else 650) * delta)
 		if global_position.distance_to(player.global_position + Vector2(0, -22)) < 15:
 			queue_free()
 	else:
@@ -29,7 +29,8 @@ func hit(body):
 	if body.is_in_group("enemies"):
 		if not hits.has(body.get_instance_id()):
 			hits[body.get_instance_id()] = true
-			body.take_damage(40 + GameManager.bonus_damage, global_position)
+			body.take_damage(40 + GameManager.bonus_damage + (20 if player.rage_left > 0.0 else 0), global_position)
+			player.gain_rage(8.0)
 	elif not returning:
 		returning = true
 		hits.clear()

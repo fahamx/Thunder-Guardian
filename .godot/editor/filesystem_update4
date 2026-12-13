@@ -9,3 +9,4 @@ res://scripts/boss_projectile.gd
 res://scripts/enemy_shot.gd
 res://scripts/trap.gd
 res://scripts/game_manager.gd
+res://scripts/hud.gd

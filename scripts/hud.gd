@@ -44,6 +44,9 @@ func paint():
     label_at(Vector2(980,57), (Settings.key_name("hammer_throw") + " Ready" if p.hammer_available() else "Hammer away") if GameManager.hammer_throw_unlocked else Settings.key_name("hammer_throw") + " Locked",15,Color.WHITE if GameManager.hammer_throw_unlocked else muted)
     label_at(Vector2(838,80), (Settings.key_name("lightning") + " Lightning" if p.lightning_left <= 0 else Settings.key_name("lightning") + " %.1fs" % p.lightning_left) if GameManager.lightning_unlocked else Settings.key_name("lightning") + " Locked",15)
     label_at(Vector2(980,80), "Jump + jump",15,muted)
+    panel(Rect2(16,106,270,48))
+    label_at(Vector2(28,125), "THUNDER RAGE %.1fs" % p.rage_left if p.rage_left > 0.0 else "RAGE %d%%  |  COMBO %d" % [int(p.rage), p.combo_step],14,gold)
+    bar(Rect2(28,133,246,10), p.rage_left / 10.0 if p.rage_left > 0.0 else p.rage / 100.0,gold)
     if is_instance_valid(level.boss):
         var b = level.boss
         panel(Rect2(306,106,540,65))

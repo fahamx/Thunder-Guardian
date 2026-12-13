@@ -5,6 +5,10 @@ signal health_changed(current, maximum)
 @export var attack_damage: int = 25
 @export var attack_cooldown: float = 0.45
 var health: int = 100
+var combo_step: int = 0
+var combo_left: float = 0.0
+var rage: float = 0.0
+var rage_left: float = 0.0
 var facing_direction := Vector2.RIGHT
 var attack_left := 0.0
 var dodge_left := 0.0
@@ -44,6 +48,10 @@ func _ready():
 func _physics_process(delta):
 	if dead:
 		return
+	combo_left = maxf(0.0, combo_left - delta)
+	rage_left = maxf(0.0, rage_left - delta)
+	if combo_left == 0.0:
+		combo_step = 0
 	lightning_left = maxf(0, lightning_left - delta)
 	attack_left = maxf(0, attack_left - delta)
 	dodge_left = maxf(0, dodge_left - delta)
@@ -94,10 +102,22 @@ func _physics_process(delta):
 	move_and_slide()
 	if hit_stun == 0.0 and Input.is_action_just_pressed("attack") and attack_left == 0 and hammer_available() and not Input.is_action_just_pressed("hammer_throw"):
 		Audio.play_sfx("swing")
+		combo_step = combo_step % 3 + 1
+		combo_left = 1.1
 		attack_left = attack_cooldown
-		for body in attack_area.get_overlapping_bodies():
-			if body.is_in_group("enemies"):
-				body.take_damage(attack_damage + GameManager.bonus_damage, global_position)
+		var damage: int = attack_damage + GameManager.bonus_damage + (15 if combo_step == 3 else 0)
+		if rage_left > 0.0:
+			damage = roundi(damage * 1.5)
+		var landed: bool = false
+		for body in get_tree().get_nodes_in_group("enemies"):
+			var offset: Vector2 = body.global_position - global_position
+			if absf(offset.y) <= 65.0 and absf(offset.x) <= (105.0 if combo_step == 3 else 65.0) and (combo_step == 3 or offset.x * facing_direction.x >= -8.0):
+				body.take_damage(damage, global_position)
+				landed = true
+		if landed:
+			gain_rage(12.0 if combo_step == 3 else 8.0)
+			shake_left = 0.16 if combo_step == 3 else 0.08
+			shake_strength = 36.0
 	if hit_stun == 0.0 and Input.is_action_just_pressed("hammer_throw") and GameManager.hammer_throw_unlocked and hammer_available() and attack_left == 0:
 		Audio.play_sfx("throw")
 		var hammer = HAMMER.instantiate()
@@ -117,11 +137,19 @@ func _physics_process(delta):
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if global_position.distance_to(enemy.global_position) <= 180:
 				effect.targets.append(enemy.global_position)
-				enemy.take_damage(75, global_position)
+				enemy.take_damage(110 if rage_left > 0.0 else 75, global_position)
+				gain_rage(8.0)
 		get_tree().current_scene.add_child(effect)
 		effect.global_position = Vector2.ZERO
 		shake_left = 0.18
 		shake_strength = 24.0
+	if rage >= 100.0 and rage_left == 0.0:
+		rage = 0.0
+		rage_left = 10.0
+		heal(15)
+		Audio.play_sfx("lightning")
+		shake_left = 0.24
+		shake_strength = 40.0
 	shake_left = maxf(0.0, shake_left - delta)
 	var camera: Camera2D = get_viewport().get_camera_2d()
 	if is_instance_valid(camera):
@@ -191,9 +219,14 @@ func take_damage(amount: int, source: Vector2 = Vector2.INF, heavy: bool = false
 	if health == 0:
 		dead = true
 		get_tree().call_deferred("reload_current_scene")
+func gain_rage(amount: float):
+	if rage_left <= 0.0:
+		rage = minf(100.0, rage + amount)
 func heal(amount: int):
 	health = mini(max_health, health + amount)
 	health_changed.emit(health, max_health)
 func _draw():
 	if attack_left > attack_cooldown - 0.15:
+		if combo_step == 3:
+			draw_arc(Vector2.ZERO, 76, 0, TAU, 48, Color("ffb84c"), 9, true)
 		draw_arc(Vector2.ZERO, 48, -1.2 if facing_direction.x > 0 else 1.94, 1.2 if facing_direction.x > 0 else 4.34, 24, Color("ffda85"), 7, true)
