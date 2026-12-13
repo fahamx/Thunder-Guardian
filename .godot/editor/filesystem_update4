@@ -1,6 +1,7 @@
 res://scripts/audio.gd
-res://scripts/hud.gd
-res://scripts/menu.gd
+res://scripts/boss.gd
+res://scripts/item.gd
 res://scripts/settings.gd
-res://scenes/ui/Menu.tscn
+res://scripts/enemy.gd
+res://scripts/hammer.gd
 res://scripts/player.gd

@@ -26,6 +26,10 @@ func _ready():
 	anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	anim.play("idle")
 	add_child(anim)
+	anim.z_index = 1
+	var shadow = preload("res://scripts/contact_shadow.gd").new()
+	shadow.setup()
+	add_child(shadow)
 	anim.scale = Vector2(1.35, 1.35)
 	anim.position.y = -12
 	add_to_group("player")
@@ -69,7 +73,7 @@ func _physics_process(delta):
 		attack_left = attack_cooldown
 		for body in attack_area.get_overlapping_bodies():
 			if body.is_in_group("enemies"):
-				body.take_damage(attack_damage + GameManager.bonus_damage)
+				body.take_damage(attack_damage + GameManager.bonus_damage, global_position)
 	if Input.is_action_just_pressed("hammer_throw") and GameManager.hammer_throw_unlocked and not is_instance_valid(active_hammer):
 		Audio.play_sfx("throw")
 		var hammer = HAMMER.instantiate()
@@ -86,7 +90,7 @@ func _physics_process(delta):
 		lightning_left = 5.0
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if global_position.distance_to(enemy.global_position) <= 180:
-				enemy.take_damage(75)
+				enemy.take_damage(75, global_position)
 	var pose = "idle"
 	if dodge_left > 0:
 		pose = "dodge"

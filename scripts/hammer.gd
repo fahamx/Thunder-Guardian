@@ -29,7 +29,7 @@ func hit(body):
     if body.is_in_group("enemies"):
         if not hits.has(body.get_instance_id()):
             hits[body.get_instance_id()] = true
-            body.take_damage(40 + GameManager.bonus_damage)
+            body.take_damage(40 + GameManager.bonus_damage, global_position)
     elif not returning:
         returning = true
         hits.clear()
