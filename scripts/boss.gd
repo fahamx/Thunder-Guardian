@@ -16,6 +16,7 @@ func _physics_process(delta):
         return
     special_timer -= delta
     if special_timer <= 0:
+        Audio.play_sfx("lightning")
         var player = get_tree().get_first_node_in_group("player")
         if is_instance_valid(player) and global_position.distance_to(player.global_position) <= special_radius:
             player.take_damage(special_damage)

@@ -20,8 +20,8 @@ func _ready():
     terrain.append(Rect2(-32,0,32,660))
     terrain.append(Rect2(3600,0,32,660))
     for i in range(6):
-        terrain.append(Rect2(350+i*450,410-(i%2)*45,180,24))
-        terrain.append(Rect2(530+i*450,295,120,24))
+        terrain.append(Rect2(350+i*450,440-(i%2)*20,180,24))
+        terrain.append(Rect2(530+i*450,340,120,24))
     for r in terrain:
         var wall = StaticBody2D.new()
         wall.collision_layer = 4
@@ -30,6 +30,7 @@ func _ready():
         var rect = RectangleShape2D.new()
         rect.size = r.size
         shape.shape = rect
+        shape.one_way_collision = r.size.y == 24
         wall.position = r.get_center()
         wall.add_child(shape)
         add_child(wall)
@@ -48,12 +49,13 @@ func _ready():
         enemy.position = Vector2(400 + i * 2600.0 / remaining, 500)
         enemy.max_health = 40 + level_number * 10
         enemy.damage = 5 + level_number * 2
+        enemy.variant = i % 4
         enemy.defeated.connect(mob_defeated.bind(enemy))
         add_child(enemy)
     for i in range(6):
-        spawn_item(Vector2(440+i*450,385-(i%2)*45), 1 if i == 2 else 4)
+        spawn_item(Vector2(440+i*450,415-(i%2)*20), 1 if i == 2 else 4)
         spawn_item(Vector2(650+i*450,510),0)
-    spawn_item(Vector2(580,265),2 if level_number == 1 else 3)
+    spawn_item(Vector2(580,310),2 if level_number == 1 else 3)
     $HUD/Info.add_theme_font_size_override("font_size",22)
     $HUD/Status.add_theme_font_size_override("font_size",18)
     queue_redraw()
@@ -70,6 +72,7 @@ func mob_defeated(enemy):
 func spawn_boss():
     if player.dead:
         return
+    Audio.play_sfx("boss")
     player.heal(100)
     boss = BOSSES[level_number-1].instantiate()
     boss.position = Vector2(3350,470)
@@ -77,15 +80,16 @@ func spawn_boss():
     add_child(boss)
 func boss_defeated():
     if not cleared and not player.dead:
+        Audio.play_sfx("victory")
         cleared = true
         GameManager.next_level()
 func _process(_delta):
     $HUD/Info.text = "CHAPTER %d  /  %s     |     HP %d/%d     GOLD %d" % [level_number,TITLES[level_number-1],player.health,player.max_health,GameManager.gold]
     $HUD/Health.value = player.health
-    $HUD/Status.text = "Defeat the raiders: %d remaining" % remaining if remaining > 0 else "Boss ahead — travel right!"
+    $HUD/Status.text = "Defeat enemies: %d remaining" % remaining if remaining > 0 else "Boss ahead — travel right!"
     if is_instance_valid(boss):
         $HUD/Status.text = "%s  |  %d/%d HP" % [BOSS_NAMES[level_number-1],boss.health,boss.max_health]
-    $HUD/Controls.text = "A/D Move   SPACE Jump   LMB Attack   SHIFT Dash   Q %s   E %s   R Retry" % ["Throw" if GameManager.hammer_throw_unlocked else "Locked", "Lightning" if GameManager.lightning_unlocked else "Locked"]
+    $HUD/Controls.text = "A/D Move   SPACE Double jump   LMB Attack   SHIFT Dash   Q %s   E %s   R Retry" % ["Throw" if GameManager.hammer_throw_unlocked else "Locked", "Lightning" if GameManager.lightning_unlocked else "Locked"]
 func _unhandled_key_input(event):
     if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
         get_tree().call_deferred("reload_current_scene")

@@ -12,6 +12,8 @@ var dodge_cooldown := 0.0
 var dead := false
 var hurt_left := 0.0
 var coyote := 0.0
+var air_jumps := 1
+var jump_buffer := 0.0
 var lightning_left := 0.0
 var active_hammer: Node2D
 const HAMMER = preload("res://scenes/weapons/Hammer.tscn")
@@ -36,14 +38,26 @@ func _physics_process(delta):
     dodge_cooldown = maxf(0, dodge_cooldown - delta)
     hurt_left = maxf(0, hurt_left - delta)
     coyote = 0.12 if is_on_floor() else maxf(0, coyote - delta)
+    if is_on_floor():
+        air_jumps = 1
+    jump_buffer = maxf(0, jump_buffer - delta)
+    if Input.is_action_just_pressed("jump"):
+        jump_buffer = 0.12
     var axis = Input.get_axis("move_left", "move_right")
     if axis != 0 and dodge_left == 0:
         facing_direction = Vector2(signf(axis), 0)
-    if Input.is_action_just_pressed("jump") and coyote > 0:
-        velocity.y = -490
+    if jump_buffer > 0 and (coyote > 0 or air_jumps > 0):
+        if coyote > 0:
+            velocity.y = -560
+        else:
+            air_jumps -= 1
+            velocity.y = -520
         coyote = 0
+        jump_buffer = 0
+        Audio.play_sfx("jump")
     velocity.y = minf(velocity.y + 1100 * delta, 850)
     if Input.is_action_just_pressed("dodge") and dodge_cooldown == 0:
+        Audio.play_sfx("dash")
         dodge_left = 0.18
         dodge_cooldown = 0.95
     velocity.x = facing_direction.x * 650 if dodge_left > 0 else axis * speed * (1.15 if GameManager.boots else 1.0)
@@ -51,11 +65,13 @@ func _physics_process(delta):
     if position.y > 850:
         take_damage(999)
     if Input.is_action_just_pressed("attack") and attack_left == 0:
+        Audio.play_sfx("swing")
         attack_left = attack_cooldown
         for body in attack_area.get_overlapping_bodies():
             if body.is_in_group("enemies"):
                 body.take_damage(attack_damage + GameManager.bonus_damage)
     if Input.is_action_just_pressed("hammer_throw") and GameManager.hammer_throw_unlocked and not is_instance_valid(active_hammer):
+        Audio.play_sfx("throw")
         var hammer = HAMMER.instantiate()
         hammer.player = self
         # Spawn above the floor, in front of the character.
@@ -68,6 +84,7 @@ func _physics_process(delta):
         get_tree().current_scene.add_child(hammer)
         active_hammer = hammer
     if Input.is_action_just_pressed("lightning") and GameManager.lightning_unlocked and lightning_left == 0:
+        Audio.play_sfx("lightning")
         lightning_left = 5.0
         for enemy in get_tree().get_nodes_in_group("enemies"):
             if global_position.distance_to(enemy.global_position) <= 180:
@@ -88,6 +105,7 @@ func _physics_process(delta):
 func take_damage(amount: int):
     if dead or (amount < 999 and (dodge_left > 0 or hurt_left > 0)):
         return
+    Audio.play_sfx("hurt")
     hurt_left = 0.65
     health = maxi(0, health - (roundi(amount * 0.8) if GameManager.shield else amount))
     health_changed.emit(health, max_health)

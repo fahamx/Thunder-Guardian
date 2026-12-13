@@ -13,6 +13,7 @@ func collect(body):
     if kind == 0 and body.health == body.max_health:
         return
     collected = true
+    Audio.play_sfx("pickup")
     match kind:
         0: body.heal(30)
         1: GameManager.bonus_damage += 10

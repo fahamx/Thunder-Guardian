@@ -7,6 +7,7 @@ signal defeated
 @export var attack_interval: float = 1.0
 @export var body_radius: float = 14.0
 @export var body_color: Color = Color.INDIAN_RED
+@export_enum("Grunt", "Runner", "Brute", "Shooter") var variant: int = 0
 var health: int
 var dead := false
 var attack_left := 0.0
@@ -23,6 +24,22 @@ func _ready():
     anim.scale = Vector2(1.35, 1.35)
     anim.position.y = -body_radius * 0.6
     add_to_group("enemies")
+    if body_radius <= 20:
+        match variant:
+            1:
+                speed *= 1.8
+                max_health = maxi(20, max_health - 15)
+                anim.modulate = Color("a9f6ff")
+            2:
+                speed *= 0.65
+                max_health += 45
+                damage += 7
+                anim.scale *= 1.25
+                anim.modulate = Color("ffba91")
+            3:
+                attack_range = 220
+                attack_interval = 1.8
+                anim.modulate = Color("d5b4ff")
     health = max_health
 func _physics_process(delta):
     if dead:
@@ -38,7 +55,15 @@ func _physics_process(delta):
         if absf(dx) > attack_range - 5:
             velocity.x = signf(dx) * speed
         elif absf(player.global_position.y - global_position.y) < 55 and attack_left == 0:
-            player.take_damage(damage)
+            if variant == 3 and body_radius <= 20:
+                var shot = preload("res://scripts/enemy_shot.gd").new()
+                shot.position = get_tree().current_scene.to_local(global_position + Vector2(signf(dx) * 20, -8))
+                shot.direction = Vector2(signf(dx), 0)
+                shot.damage = damage
+                get_tree().current_scene.add_child(shot)
+                Audio.play_sfx("shoot")
+            else:
+                player.take_damage(damage)
             attack_left = attack_interval
     move_and_slide()
     anim.play("attack" if attack_left > attack_interval - 0.3 else "walk" if absf(velocity.x) > 0 else "idle")
@@ -48,11 +73,15 @@ func _physics_process(delta):
 func take_damage(amount: int):
     if dead:
         return
+    Audio.play_sfx("hit")
     health = maxi(0, health - amount)
     if health == 0:
+        Audio.play_sfx("defeat")
         dead = true
         defeated.emit()
         queue_free()
 func _draw():
+    if body_radius <= 20:
+        draw_string(ThemeDB.fallback_font, Vector2(-23, -body_radius - 18), ["Grunt", "Runner", "Brute", "Shooter"][variant], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
     draw_rect(Rect2(-20, -body_radius - 12, 40, 5), Color.DARK_RED)
     draw_rect(Rect2(-20, -body_radius - 12, 40.0 * health / max_health, 5), Color.LIME_GREEN)

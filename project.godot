@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.8")
 [autoload]
 
 GameManager="*res://scripts/game_manager.gd"
+Audio="*res://scripts/audio.gd"
 
 [input]
 
