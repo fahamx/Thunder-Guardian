@@ -22,6 +22,8 @@ var arena_max := 3540.0
 func _ready():
 	super._ready()
 	kind = clampi(GameManager.current_level - 1, 0, 2)
+	anim.scale *= 1.5
+	anim.position.y = body_radius - 180.0 * anim.scale.y + 4.0
 	pose_scale = anim.scale
 	pose_position = anim.position
 	state = "intro"
@@ -253,9 +255,9 @@ func _draw():
 				draw_arc(Vector2.ZERO,115,angle-0.8,angle+0.8,24,color,14 if strong else 3)
 			_:
 				draw_dashed_line(Vector2.ZERO,aim*260,color,4,12)
-		draw_string(ThemeDB.fallback_font,Vector2(-65,-85),attack_name,HORIZONTAL_ALIGNMENT_LEFT,-1,15,tint)
+		draw_string(ThemeDB.fallback_font,Vector2(-65,-145),attack_name,HORIZONTAL_ALIGNMENT_LEFT,-1,15,tint)
 	elif state in ["intro","transition","stagger","recover"]:
-		draw_string(ThemeDB.fallback_font,Vector2(-65,-85),state.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,tint)
+		draw_string(ThemeDB.fallback_font,Vector2(-65,-145),state.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,tint)
 
 func hazard(mode: String, origin: Vector2, extent: float, warning: float, lifetime: float, direction: Vector2 = Vector2.RIGHT):
 	var effect = preload("res://scripts/boss_hazard.gd").new()

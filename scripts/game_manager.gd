@@ -1,4 +1,6 @@
 extends Node
+var arena_soul: int = 0
+var arena_rage: float = 0.0
 var current_level := 1
 var hammer_throw_unlocked := false
 var lightning_unlocked := false

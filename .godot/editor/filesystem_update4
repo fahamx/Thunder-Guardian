@@ -26,3 +26,6 @@ res://scripts/victory.gd
 res://scripts/impact_fx.gd
 res://scripts/motion_fx.gd
 res://scripts/boss_burst.gd
+res://scripts/boss_hazard.gd
+res://scripts/chapter_intro.gd
+res://scripts/storm_spark.gd

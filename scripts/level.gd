@@ -5,6 +5,9 @@ const BOSSES = [preload("res://scenes/bosses/IronCrusher.tscn"), preload("res://
 const TITLES = ["City Under Attack", "Abandoned Factory", "Villain's Fortress"]
 const BOSS_NAMES = ["Iron Crusher", "Mecha Titan", "Dark Overlord"]
 @export_range(1,3) var level_number := 1
+@export var boss_room := false
+var entering := false
+var door: Node2D
 var remaining := 0
 var boss: Node2D
 var cleared := false
@@ -27,6 +30,9 @@ func _ready():
     GameManager.lightning_unlocked = level_number >= 2
     tile = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_tiles.png")
     backdrop = load("res://assets/" + ["city", "factory", "fortress"][level_number-1] + "_backdrop.jpg")
+    if boss_room:
+        setup_boss_room()
+        return
     rng.randomize()
     map_seed = rng.seed
     print("Level seed: ", map_seed)
@@ -105,12 +111,17 @@ func _ready():
     motes.scale_amount_max = 3
     motes.color = [Color(0.8,0.9,1,0.4),Color(1,0.6,0.25,0.5),Color(0.7,0.4,1,0.5)][level_number-1]
     add_child(motes)
+    door = preload("res://scripts/boss_door.gd").new()
+    door.position = Vector2(3440,540)
+    add_child(door)
     $HUD.build(self)
     var intro = preload("res://scripts/chapter_intro.gd").new()
     intro.chapter = level_number
     add_child(intro)
     queue_redraw()
 func safe_x(x: float) -> float:
+    if boss_room:
+        return clampf(x, 85.0, 1067.0)
     var result: float = clampf(x, 80.0, 3500.0)
     for pit in pits:
         if result > pit.position.x - 65 and result < pit.end.x + 65:
@@ -120,8 +131,10 @@ func _physics_process(delta):
     world_time += delta
     if player.dead:
         return
-    if remaining == 0 and not arena_active and not cleared and player.position.x >= 3020:
-        begin_arena()
+    if not boss_room and is_instance_valid(door):
+        door.unlocked = remaining == 0
+        if remaining == 0 and not entering and absf(player.position.x-door.position.x) < 55 and absf(player.position.y-510) < 65:
+            enter_door()
     if player.is_on_floor() and absf(player.position.y - 526) < 5:
         var safe := true
         for pit in pits:
@@ -144,35 +157,56 @@ func mob_defeated(enemy):
     call_deferred("spawn_item", Vector2(safe_x(enemy.position.x),510), 4)
     if remaining == 0:
         queue_redraw()
-func begin_arena():
+func enter_door():
+    entering = true
+    player.set_physics_process(false)
+    door.opening = true
+    await get_tree().create_timer(0.8).timeout
+    var overlay := CanvasLayer.new()
+    overlay.layer = 100
+    add_child(overlay)
+    var fade := ColorRect.new()
+    fade.color = Color.BLACK
+    overlay.add_child(fade)
+    fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    fade.modulate.a = 0.0
+    var tween := create_tween()
+    tween.tween_property(fade, "modulate:a", 1.0, 0.45)
+    await tween.finished
+    GameManager.arena_soul = player.soul
+    GameManager.arena_rage = player.rage
+    get_tree().change_scene_to_file("res://scenes/levels/BossArena%d.tscn" % level_number)
+func setup_boss_room():
     arena_active = true
-    arena_gate = StaticBody2D.new()
-    arena_gate.collision_layer = 4
-    arena_gate.collision_mask = 0
-    arena_gate.position = Vector2(2960, 270)
-    var shape := CollisionShape2D.new()
-    var rect := RectangleShape2D.new()
-    rect.size = Vector2(20,540)
-    shape.shape = rect
-    arena_gate.add_child(shape)
-    add_child(arena_gate)
+    terrain = [Rect2(0,540,1152,120), Rect2(-32,-200,32,860), Rect2(1152,-200,32,860)]
     if level_number == 2:
-        for x in [3090.0, 3410.0]:
-            var r := Rect2(x-65,430,130,24)
-            terrain.append(r)
-            var platform := StaticBody2D.new()
-            platform.collision_layer = 4
-            platform.collision_mask = 0
-            platform.position = r.get_center()
-            var cs := CollisionShape2D.new()
-            var rs := RectangleShape2D.new()
-            rs.size = r.size
-            cs.shape = rs
-            cs.one_way_collision = true
-            platform.add_child(cs)
-            add_child(platform)
-    queue_redraw()
+        terrain.append(Rect2(220,420,180,24))
+        terrain.append(Rect2(750,420,180,24))
+    for r in terrain:
+        var wall := StaticBody2D.new()
+        wall.collision_layer = 4
+        wall.collision_mask = 0
+        wall.position = r.get_center()
+        var cs := CollisionShape2D.new()
+        var rs := RectangleShape2D.new()
+        rs.size = r.size
+        cs.shape = rs
+        cs.one_way_collision = r.size.y == 24
+        wall.add_child(cs)
+        add_child(wall)
+    player.position = Vector2(180,490)
+    player.soul = GameManager.arena_soul
+    player.rage = GameManager.arena_rage
+    checkpoint = player.position
+    var camera := Camera2D.new()
+    camera.limit_left = 0
+    camera.limit_right = 1152
+    camera.limit_top = 0
+    camera.limit_bottom = 648
+    player.add_child(camera)
+    $HUD.build(self)
     spawn_boss()
+    queue_redraw()
 func retry_boss():
     if cleared or not arena_active:
         get_tree().reload_current_scene()
@@ -188,7 +222,7 @@ func retry_boss():
     if is_instance_valid(player.active_hammer):
         player.active_hammer.queue_free()
         player.active_hammer = null
-    player.position = Vector2(3040,490)
+    player.position = Vector2(180,490)
     player.velocity = Vector2.ZERO
     player.dead = false
     player.hurt_left = 1.0
@@ -208,7 +242,13 @@ func spawn_boss():
     Audio.play_sfx("boss")
     player.heal(100)
     boss = BOSSES[level_number-1].instantiate()
-    boss.position = Vector2(3350,470)
+    boss.position = Vector2(850,450)
+    boss.arena_min = 85.0
+    boss.arena_max = 1067.0
+    boss.body_radius *= 1.5
+    var collision = boss.get_node("CollisionShape2D")
+    collision.shape = collision.shape.duplicate()
+    collision.shape.radius *= 1.5
     boss.defeated.connect(boss_defeated)
     add_child(boss)
 func boss_defeated():
@@ -238,7 +278,7 @@ func _unhandled_input(event):
 func _draw():
     var sky = [Color("253d60"),Color("202b38"),Color("29203e")][level_number-1]
     var stone = [Color("8d8273"),Color("596675"),Color("665178")][level_number-1]
-    draw_texture_rect(backdrop, Rect2(0,0,3600,648), false)
+    draw_texture_rect(backdrop, Rect2(0,0,1152 if boss_room else 3600,648), false)
     for pit in pits:
         draw_rect(pit, Color("10111e"))
         for i in range(int(pit.position.x), int(pit.end.x), 18):
@@ -254,9 +294,3 @@ func _draw():
             continue
         for x in range(int(r.position.x),int(r.end.x),48):
             draw_line(Vector2(x,r.position.y+24),Vector2(x,r.end.y),stone.darkened(0.45),1)
-    if arena_active and not cleared:
-        draw_rect(Rect2(2950,0,20,540),Color("725c45"))
-        for y in range(0,540,32):
-            draw_line(Vector2(2950,y),Vector2(2970,y+16),Color.GOLD,2)
-    elif remaining == 0:
-        draw_string(ThemeDB.fallback_font,Vector2(3000,460),"ENTER BOSS ARENA",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.GOLD)

@@ -19,6 +19,7 @@ var anim: AnimatedSprite2D
 var target_player: Node2D
 var hit_left: float = 0.0
 var knockback: float = 0.0
+var health_bar: Node2D
 var base_tint: Color = Color.WHITE
 func _ready():
 	anim = AnimatedSprite2D.new()
@@ -51,6 +52,10 @@ func _ready():
 	health = max_health
 	base_tint = anim.modulate
 	anim.z_index = 1
+	health_bar = Node2D.new()
+	health_bar.z_index = 20
+	add_child(health_bar)
+	health_bar.draw.connect(draw_health_bar)
 	var shadow = preload("res://scripts/contact_shadow.gd").new()
 	shadow.radius = body_radius
 	shadow.setup()
@@ -181,6 +186,7 @@ func take_damage(amount: int, source: Vector2 = Vector2.INF):
 	get_tree().current_scene.add_child(sparks)
 	sparks.finished.connect(sparks.queue_free)
 	sparks.emitting = true
+	health_bar.queue_redraw()
 	queue_redraw()
 	if health == 0:
 		Audio.play_sfx("defeat")
@@ -188,7 +194,11 @@ func take_damage(amount: int, source: Vector2 = Vector2.INF):
 		defeated.emit()
 		queue_free()
 func _draw():
-	if body_radius <= 20:
-		draw_string(ThemeDB.fallback_font, Vector2(-23, -body_radius - 18), ["Grunt", "Runner", "Brute", "Shooter"][variant], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	draw_rect(Rect2(-20, -body_radius - 12, 40, 5), Color.DARK_RED)
-	draw_rect(Rect2(-20, -body_radius - 12, 40.0 * health / max_health, 5), Color.LIME_GREEN)
+	pass
+func draw_health_bar():
+	if dead or health >= max_health or body_radius > 20:
+		return
+	var frame := anim.sprite_frames.get_frame_texture(anim.animation, anim.frame)
+	var top: float = anim.position.y - frame.get_height() * absf(anim.scale.y) * 0.5 - 10.0
+	health_bar.draw_rect(Rect2(-23, top, 46, 7), Color("111827"))
+	health_bar.draw_rect(Rect2(-21, top+2, 42.0 * health / max_health, 3), Color("ed7777"))
