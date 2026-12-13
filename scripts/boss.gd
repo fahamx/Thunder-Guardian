@@ -14,9 +14,12 @@ func _physics_process(delta):
     var target = get_tree().get_first_node_in_group("player")
     if not is_instance_valid(target) or absf(target.global_position.x - global_position.x) > 650:
         return
+    var previous_timer = special_timer
     special_timer -= delta
+    if previous_timer >= 0.9 and special_timer < 0.9:
+        Audio.play_sfx("boss_warning")
     if special_timer <= 0:
-        Audio.play_sfx("lightning")
+        Audio.play_sfx("boss_attack")
         var player = get_tree().get_first_node_in_group("player")
         if is_instance_valid(player) and global_position.distance_to(player.global_position) <= special_radius:
             player.take_damage(special_damage)

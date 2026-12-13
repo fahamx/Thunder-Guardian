@@ -63,6 +63,8 @@ func _physics_process(delta):
                 get_tree().current_scene.add_child(shot)
                 Audio.play_sfx("shoot")
             else:
+                if body_radius > 20:
+                    Audio.play_sfx("boss_attack")
                 player.take_damage(damage)
             attack_left = attack_interval
     move_and_slide()

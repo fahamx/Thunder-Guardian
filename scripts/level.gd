@@ -12,6 +12,7 @@ var terrain: Array[Rect2] = []
 var tile: Texture2D
 @onready var player = $Player
 func _ready():
+    Audio.play_music(["city", "factory", "fortress"][level_number-1])
     GameManager.current_level = level_number
     GameManager.hammer_throw_unlocked = level_number >= 2
     GameManager.lightning_unlocked = level_number >= 3
@@ -72,6 +73,7 @@ func mob_defeated(enemy):
 func spawn_boss():
     if player.dead:
         return
+    Audio.play_music("boss_battle")
     Audio.play_sfx("boss")
     player.heal(100)
     boss = BOSSES[level_number-1].instantiate()

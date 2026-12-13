@@ -1,5 +1,6 @@
 extends Control
 func _ready():
+    Audio.play_music("menu")
     var bg = ColorRect.new()
     bg.color = Color("14243b")
     bg.size = Vector2(1152,648)

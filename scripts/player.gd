@@ -76,10 +76,8 @@ func _physics_process(delta):
         hammer.player = self
         # Spawn above the floor, in front of the character.
         var launch_position = global_position + Vector2(facing_direction.x * 22.0, -22.0)
-        # Side-scrolling throw: horizontal, in the aimed direction.
-        var aim_x = get_global_mouse_position().x - global_position.x
-        hammer.direction = Vector2(signf(aim_x), 0) if absf(aim_x) > 8.0 else facing_direction
-        launch_position.x = global_position.x + hammer.direction.x * 22.0
+        # Throw in the last movement direction, independent of mouse position.
+        hammer.direction = facing_direction
         hammer.position = get_tree().current_scene.to_local(launch_position)
         get_tree().current_scene.add_child(hammer)
         active_hammer = hammer
