@@ -21,11 +21,17 @@ var taunt_left := 0.0
 var kind: int
 var drawn_pose: Sprite2D
 var pose_textures: Array[Texture2D] = []
+var walk_distance := 0.0
+var last_step := -1
+var was_grounded := false
+var foot_rows: Array = []
 var arena_min := 2990.0
 var arena_max := 3540.0
 func _ready():
 	super._ready()
 	kind = clampi(GameManager.current_level - 1, 0, 2)
+	floor_snap_length = 12.0
+	foot_rows = [[332, 332, 332, 332, 318, 318, 318, 318, 332, 332, 336, 339, 318, 312, 320, 316, 350, 350, 350, 350, 344, 344, 344, 344, 318, 320, 318, 320, 347, 322, 347, 324, 342, 340, 340, 340, 304, 304, 303, 304, 348, 348, 348, 348, 330, 330, 332, 330], [330, 330, 326, 324, 320, 316, 318, 318, 318, 318, 316, 316, 314, 316, 316, 312, 350, 350, 350, 350, 344, 344, 344, 344, 340, 314, 316, 316, 318, 320, 320, 322, 344, 344, 344, 344, 310, 310, 310, 314, 348, 348, 348, 348, 328, 328, 328, 326], [340, 340, 340, 338, 316, 316, 316, 316, 338, 340, 340, 338, 316, 316, 320, 318, 350, 350, 350, 350, 344, 344, 344, 344, 340, 310, 340, 340, 298, 298, 304, 347, 348, 348, 348, 348, 308, 308, 314, 308, 348, 348, 348, 348, 328, 328, 330, 330]][kind]
 	anim.scale *= 1.5
 	anim.position.y = body_radius - 180.0 * anim.scale.y + 4.0
 	var key: String = ["iron", "mecha", "dark"][kind]
@@ -102,7 +108,18 @@ func _physics_process(delta):
 		if get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 			velocity.x = 0.0
 	velocity.y = minf(velocity.y + 1100.0 * delta, 850.0)
+	var before_move := global_position
 	move_and_slide()
+	if is_on_floor():
+		if not was_grounded:
+			spawn_foot_dust()
+		if absf(global_position.x - before_move.x) > 0.1:
+			walk_distance += absf(global_position.x - before_move.x)
+			var step := int(walk_distance / 48.0)
+			if step != last_step:
+				last_step = step
+				spawn_foot_dust()
+	was_grounded = is_on_floor()
 	position.x = clampf(position.x, arena_min, arena_max)
 	if position.y > 700:
 		position = Vector2(get_tree().current_scene.safe_x(position.x), 470)
@@ -350,7 +367,12 @@ func update_drawn_pose():
 	match state:
 		"approach":
 			frames = [4,5,6,7,20,21,22,23]
-			index = tick % frames.size() if absf(velocity.x) > 10.0 else 0
+			if absf(velocity.x) > 10.0 and is_on_floor():
+				frames = [4,5,6,7]
+				index = int(walk_distance / 24.0) % frames.size()
+			else:
+				frames = [0,1,2,3]
+				index = tick % frames.size()
 		"windup":
 			frames = [base+row,base+row+1]
 			index = mini(int(progress*2),1)
@@ -367,5 +389,11 @@ func update_drawn_pose():
 	drawn_pose.texture = pose_textures[frame_index]
 	drawn_pose.flip_h = anim.flip_h
 	drawn_pose.modulate = anim.modulate
-	drawn_pose.position.y = body_radius - 170.0 * drawn_pose.scale.y
+	var foot_y: float = float(foot_rows[frame_index])
+	drawn_pose.position.y = body_radius - (foot_y - drawn_pose.texture.get_height() * 0.5) * drawn_pose.scale.y
 	anim.visible = false
+
+func spawn_foot_dust():
+	var dust = preload("res://scripts/motion_fx.gd").new()
+	get_tree().current_scene.add_child(dust)
+	dust.global_position = global_position + Vector2(0, body_radius)

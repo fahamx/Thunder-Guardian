@@ -250,7 +250,7 @@ func spawn_boss():
     Audio.play_sfx("boss")
     player.heal(100)
     boss = BOSSES[level_number-1].instantiate()
-    boss.position = Vector2(850,450)
+    boss.position = Vector2(850,501)
     boss.arena_min = 85.0
     boss.arena_max = 1067.0
     boss.body_radius *= 1.5
